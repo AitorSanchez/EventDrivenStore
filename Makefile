@@ -1,4 +1,4 @@
-.PHONY: du dr den de dd test test-api test-worker test-ui test-postman help
+.PHONY: du dr den de dd seed-db test test-api test-worker test-ui test-postman help
 
 # Default target
 help:
@@ -8,15 +8,19 @@ help:
 	@echo "  make den          - Enter the frontend container console (sh)"
 	@echo "  make de           - Enter the api container console (sh)"
 	@echo "  make dd           - Destroy all containers, networks, and volumes (docker-compose down -v)"
+	@echo "  make seed-db      - Seed sample products into MongoDB"
 	@echo "  make test         - Run tests for all services"
 	@echo "  make test-api     - Run tests for the API service only"
 	@echo "  make test-worker  - Run tests for the Worker service only"
 	@echo "  make test-ui      - Run tests for the Frontend (UI) service only"
 	@echo "  make test-postman - Execute Postman collection tests using Newman in API container"
 
-# Start the containers
+# Start the containers and seed the database
 du:
 	docker-compose up -d
+	@echo "Ensuring sample products are seeded in MongoDB..."
+	docker exec -i eventstore-mongo mongosh --quiet --eval "db.adminCommand('ping')" >/dev/null 2>&1 || sleep 2
+	@$(MAKE) seed-db
 
 # Restart the containers
 dr:
@@ -35,13 +39,18 @@ de:
 dd:
 	docker-compose down -v
 
+# Seed sample products into MongoDB
+seed-db:
+	@echo "Seeding products into MongoDB..."
+	docker exec -i eventstore-mongo mongosh eventstore /docker-entrypoint-initdb.d/mongo-init.js
+
 # Run tests
 test: test-api test-worker test-ui
 
 # Run API tests
 test-api:
 	@echo "Running API tests..."
-	docker exec eventstore-api npm test || (cd api && npm test)
+	docker exec eventstore-api npm test
 
 # Run Worker tests
 test-worker:

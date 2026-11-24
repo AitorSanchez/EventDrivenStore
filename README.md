@@ -160,12 +160,16 @@ We use a `Makefile` to simplify common Docker and testing commands.
 
 | Command | Description |
 |---|---|
-| `make du` | **Docker Up**: Starts all containers in detached mode (`docker compose up -d`). |
+| `make du` | **Docker Up**: Starts all containers in detached mode (`docker-compose up -d`) and seeds sample products. |
 | `make dr` | **Docker Restart**: Restarts all containers. |
 | `make de` | **Docker Enter (API)**: Opens an interactive shell inside the API container. |
 | `make den` | **Docker Enter (Frontend)**: Opens an interactive shell inside the Frontend container. |
 | `make dd` | **Docker Destroy**: Stops and removes all containers, networks, and persistent data volumes. |
-| `make test` | **Test**: Runs the Jest test suites for both the API and Worker services. |
+| `make seed-db` | **Seed DB**: Populates MongoDB with sample catalog products (`api/scripts/mongo-init.js`). |
+| `make test` | **Test**: Runs the test suites for all services (API, Worker, Frontend). |
+| `make test-api` | **Test API**: Runs unit tests for the API service. |
+| `make test-worker` | **Test Worker**: Runs unit tests for the Worker service. |
+| `make test-ui` | **Test UI**: Runs unit tests for the Frontend service. |
 
 ---
 
