@@ -1,5 +1,7 @@
+import { randomUUID } from 'crypto';
 import pino from 'pino';
 import { OrderCreatedEvent } from '../types/events';
+import { OrderEventPublisher } from '../events/orderStatus.publisher';
 import { Order } from '../models/Order';
 import { Product } from '../models/Product';
 import { ProcessedEvent } from '../models/ProcessedEvent';
@@ -27,7 +29,10 @@ export interface ProcessOrderResult {
 }
 
 export class OrderCreatedHandler {
-  constructor(private readonly paymentProcessor: PaymentProcessor = new DefaultPaymentProcessor()) {}
+  constructor(
+    private readonly paymentProcessor: PaymentProcessor = new DefaultPaymentProcessor(),
+    private readonly eventPublisher?: OrderEventPublisher,
+  ) {}
 
   async handle(event: OrderCreatedEvent): Promise<ProcessOrderResult> {
     const { eventId, orderId, productId, quantity } = event;
@@ -71,6 +76,14 @@ export class OrderCreatedHandler {
       // Record processed event for idempotency
       await ProcessedEvent.create({ eventId, eventType: 'order.created' });
 
+      this.eventPublisher?.publish('order.status.completed', {
+        eventId: randomUUID(),
+        orderId,
+        productId,
+        quantity,
+        completedAt: new Date().toISOString(),
+      });
+
       logger.info({ orderId }, 'Order completed successfully');
       return { orderId, status: 'completed' };
     } else {
@@ -93,6 +106,15 @@ export class OrderCreatedHandler {
 
       // Record processed event for idempotency
       await ProcessedEvent.create({ eventId, eventType: 'order.created' });
+
+      this.eventPublisher?.publish('order.status.cancelled', {
+        eventId: randomUUID(),
+        orderId,
+        productId,
+        quantity,
+        reason,
+        cancelledAt: new Date().toISOString(),
+      });
 
       logger.info({ orderId, reason }, 'Order compensated and marked as cancelled');
       return { orderId, status: 'cancelled', reason };

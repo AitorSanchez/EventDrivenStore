@@ -1,4 +1,5 @@
 import { OrderCreatedHandler, PaymentProcessor, DefaultPaymentProcessor } from '../../src/handlers/orderCreated.handler';
+import { OrderEventPublisher } from '../../src/events/orderStatus.publisher';
 import { OrderCreatedEvent } from '../../src/types/events';
 import { Order } from '../../src/models/Order';
 import { Product } from '../../src/models/Product';
@@ -39,6 +40,7 @@ describe('DefaultPaymentProcessor', () => {
 
 describe('OrderCreatedHandler', () => {
   let mockPaymentProcessor: jest.Mocked<PaymentProcessor>;
+  let mockEventPublisher: jest.Mocked<OrderEventPublisher>;
   let handler: OrderCreatedHandler;
 
   const sampleEvent: OrderCreatedEvent = {
@@ -55,7 +57,10 @@ describe('OrderCreatedHandler', () => {
     mockPaymentProcessor = {
       processPayment: jest.fn(),
     };
-    handler = new OrderCreatedHandler(mockPaymentProcessor);
+    mockEventPublisher = {
+      publish: jest.fn(),
+    };
+    handler = new OrderCreatedHandler(mockPaymentProcessor, mockEventPublisher);
   });
 
   it('finalizes order and clears reservation on payment success', async () => {
@@ -79,6 +84,14 @@ describe('OrderCreatedHandler', () => {
       eventId: sampleEvent.eventId,
       eventType: 'order.created',
     });
+    expect(mockEventPublisher.publish).toHaveBeenCalledWith(
+      'order.status.completed',
+      expect.objectContaining({
+        orderId: 'order-123',
+        productId: 'product-123',
+        quantity: 2,
+      }),
+    );
   });
 
   it('rolls back reservation and cancels order on payment failure (Saga compensation)', async () => {
@@ -99,6 +112,15 @@ describe('OrderCreatedHandler', () => {
     expect(Product.findByIdAndUpdate).toHaveBeenCalledWith('product-123', {
       $inc: { reservedStock: -2, availableStock: 2 },
     });
+    expect(mockEventPublisher.publish).toHaveBeenCalledWith(
+      'order.status.cancelled',
+      expect.objectContaining({
+        orderId: 'order-123',
+        productId: 'product-123',
+        quantity: 2,
+        reason: 'Insufficient funds',
+      }),
+    );
     expect(Order.findByIdAndUpdate).toHaveBeenCalledWith('order-123', {
       $set: { status: 'cancelled' },
     });
@@ -144,5 +166,6 @@ describe('OrderCreatedHandler', () => {
       eventId: sampleEvent.eventId,
       eventType: 'order.created',
     });
+    expect(mockEventPublisher.publish).not.toHaveBeenCalled();
   });
 });

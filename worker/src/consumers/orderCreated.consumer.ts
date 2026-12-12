@@ -2,13 +2,17 @@ import { Channel, ConsumeMessage } from 'amqplib';
 import pino from 'pino';
 import { OrderCreatedEventSchema } from '../types/events';
 import { OrderCreatedHandler } from '../handlers/orderCreated.handler';
+import { RabbitMqOrderEventPublisher } from '../events/orderStatus.publisher';
 
 const logger = pino({ name: 'order-created-consumer' });
 
 export class OrderCreatedConsumer {
   constructor(
     private readonly channel: Channel,
-    private readonly handler: OrderCreatedHandler = new OrderCreatedHandler()
+    private readonly handler: OrderCreatedHandler = new OrderCreatedHandler(
+      undefined,
+      new RabbitMqOrderEventPublisher(channel),
+    )
   ) {}
 
   async start(queueName: string = process.env.RABBITMQ_QUEUE_ORDERS ?? 'orders'): Promise<void> {
