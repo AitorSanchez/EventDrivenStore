@@ -4,9 +4,10 @@
 // Controllers interact solely via commandBus and queryBus.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { MongoProductRepository } from './infrastructure/database/mongoProductRepository';
-import { MongoOrderRepository } from './infrastructure/database/mongoOrderRepository';
-import { RabbitMqPublisher } from './infrastructure/messaging/rabbitMqPublisher';
+import { MongoProductRepository } from './infrastructure/database/repositories/mongoProductRepository';
+import { MongoOrderRepository } from './infrastructure/database/repositories/mongoOrderRepository';
+import { RabbitMqPublisher } from './infrastructure/messaging/events/rabbitMqPublisher';
+import { OrderEventsService } from './infrastructure/services/orderEvents.service';
 
 import { CommandBus } from './application/bus/commandBus';
 import { QueryBus } from './application/bus/queryBus';
@@ -50,3 +51,6 @@ export const queryBus = new QueryBus();
 queryBus.register(GetOrderByIdQuery.QUERY_TYPE, getOrderByIdHandler);
 queryBus.register(GetProductByIdQuery.QUERY_TYPE, getProductByIdHandler);
 queryBus.register(ListProductsQuery.QUERY_TYPE, listProductsHandler);
+
+// ── Real-time Order Events (SSE) ─────────────────────────────────────────────
+export const orderEventsService = new OrderEventsService();

@@ -6,6 +6,8 @@ import pino from 'pino';
 
 import { connectDB } from './config/db';
 import { connectRabbitMQ } from './config/rabbitmq';
+import { startOrderStatusSubscriber } from './infrastructure/messaging/consumers/orderStatus.consumer';
+import { orderEventsService } from './container';
 import { errorHandler } from './middleware/errorHandler';
 import productRoutes from './routes/product.routes';
 import orderRoutes from './routes/order.routes';
@@ -44,7 +46,8 @@ app.use(errorHandler);
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
 async function bootstrap(): Promise<void> {
   await connectDB();
-  await connectRabbitMQ();
+  const channel = await connectRabbitMQ();
+  await startOrderStatusSubscriber(channel, orderEventsService);
 
   app.listen(PORT, () => {
     logger.info({ port: PORT }, 'API service started');

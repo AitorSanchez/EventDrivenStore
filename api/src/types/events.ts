@@ -28,3 +28,13 @@ export interface OrderCancelledEvent {
   reason: string;
   cancelledAt: string;
 }
+
+export interface OrderStatusUpdateEvent {
+  eventId: string;
+  orderId: string;
+  productId: string;
+  quantity: number;
+  status: 'completed' | 'cancelled';
+  reason?: string;
+  timestamp: string;
+}
