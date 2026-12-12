@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
-import { MongoProductRepository } from '../../../../src/infrastructure/database/mongoProductRepository';
-import { Product } from '../../../../src/models/Product';
+import { MongoProductRepository } from '../../../../src/infrastructure/database/repositories/mongoProductRepository';
+import { Product } from '../../../../src/infrastructure/database/models/Product';
 
-jest.mock('../../../../src/models/Product');
+jest.mock('../../../../src/infrastructure/database/models/Product');
 
 describe('MongoProductRepository', () => {
   const repo = new MongoProductRepository();

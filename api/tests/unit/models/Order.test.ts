@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Order } from '../../../src/models/Order';
+import { Order } from '../../../src/infrastructure/database/models/Order';
 
 describe('Order Model Schema Validation', () => {
   const validProductId = new mongoose.Types.ObjectId();

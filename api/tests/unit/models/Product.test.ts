@@ -1,4 +1,4 @@
-import { Product } from '../../../src/models/Product';
+import { Product } from '../../../src/infrastructure/database/models/Product';
 
 describe('Product Model Schema Validation', () => {
   it('validates a valid product', () => {

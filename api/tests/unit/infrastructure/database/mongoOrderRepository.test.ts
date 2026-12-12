@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
-import { MongoOrderRepository } from '../../../../src/infrastructure/database/mongoOrderRepository';
-import { Order } from '../../../../src/models/Order';
+import { MongoOrderRepository } from '../../../../src/infrastructure/database/repositories/mongoOrderRepository';
+import { Order } from '../../../../src/infrastructure/database/models/Order';
 
-jest.mock('../../../../src/models/Order');
+jest.mock('../../../../src/infrastructure/database/models/Order');
 
 describe('MongoOrderRepository', () => {
   const repo = new MongoOrderRepository();

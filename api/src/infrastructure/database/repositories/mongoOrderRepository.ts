@@ -4,13 +4,13 @@
 // All low-level MongoDB operations for orders are encapsulated here.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Order } from '../../models/Order';
+import { Order } from '../models/Order';
 import {
   IOrderRepository,
   OrderData,
   OrderViewData,
   CreatePendingOrderData,
-} from '../../ports/orderRepository.port';
+} from '../../../ports/orderRepository.port';
 
 export class MongoOrderRepository implements IOrderRepository {
   async createPending(data: CreatePendingOrderData): Promise<OrderData> {

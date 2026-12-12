@@ -4,13 +4,13 @@
 // All low-level MongoDB operations for products are encapsulated here.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Product, IProduct } from '../../models/Product';
+import { Product, IProduct } from '../models/Product';
 import {
   IProductRepository,
   ProductData,
   CreateProductData,
   UpdateProductData,
-} from '../../ports/productRepository.port';
+} from '../../../ports/productRepository.port';
 
 /** Maps a Mongoose IProduct document to the infrastructure-agnostic ProductData. */
 function toProductData(doc: IProduct): ProductData {
