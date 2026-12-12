@@ -35,7 +35,15 @@ export const httpClient = {
     });
 
     if (!response.ok) {
-      throw new Error(`POST ${path} failed: ${response.status}`);
+      let errorMessage = `POST ${path} failed: ${response.status}`;
+      try {
+        const body = await response.json();
+        if (body.error) errorMessage = body.error;
+        else if (body.message) errorMessage = body.message;
+      } catch {
+        // response body was not JSON – keep the default message
+      }
+      throw new Error(errorMessage);
     }
 
     return response.json() as Promise<T>;

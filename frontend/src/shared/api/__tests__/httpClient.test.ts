@@ -69,5 +69,23 @@ describe('httpClient', () => {
 
       await expect(httpClient.post('/products', {})).rejects.toThrow('POST /products failed: 400');
     });
+
+    it('should extract error or message from JSON error response on POST', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: 'Insufficient stock' }),
+      } as unknown as Response);
+
+      await expect(httpClient.post('/orders', {})).rejects.toThrow('Insufficient stock');
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 422,
+        json: async () => ({ message: 'Validation failed' }),
+      } as unknown as Response);
+
+      await expect(httpClient.post('/orders', {})).rejects.toThrow('Validation failed');
+    });
   });
 });

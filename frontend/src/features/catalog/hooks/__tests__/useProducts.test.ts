@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useProducts } from '../useProducts';
 import { productApi } from '../../api/productApi';
 import { Product } from '../../domain/types';
@@ -80,5 +80,39 @@ describe('useProducts', () => {
     resolvePromise(mockProducts);
 
     expect(result.current.products).toEqual([]);
+  });
+
+  it('should decrement stock immediately for the given product', async () => {
+    (productApi.fetchAll as jest.Mock).mockResolvedValue(mockProducts);
+
+    const { result } = renderHook(() => useProducts());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => {
+      result.current.decrementStock('1', 2);
+    });
+
+    expect(result.current.products[0].availableStock).toBe(3);
+
+    act(() => {
+      result.current.decrementStock('1', 10);
+    });
+
+    expect(result.current.products[0].availableStock).toBe(0);
+  });
+
+  it('should refetch products when refetch is called', async () => {
+    (productApi.fetchAll as jest.Mock)
+      .mockResolvedValueOnce(mockProducts)
+      .mockResolvedValueOnce([{ ...mockProducts[0], availableStock: 4 }]);
+
+    const { result } = renderHook(() => useProducts());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(result.current.products[0].availableStock).toBe(4);
   });
 });
