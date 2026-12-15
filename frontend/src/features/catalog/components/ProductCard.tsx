@@ -1,8 +1,8 @@
 // src/features/catalog/components/ProductCard.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure presentation component for a single product.
-// Renders product info, an inline quantity selector, and a Buy button.
-// Delegates the actual purchase flow to the parent via the onBuy callback.
+// Renders product info, an inline quantity selector, and an Add to Cart button.
+// Delegates cart updates to the parent via the onAddToCart callback.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useEffect, useState } from 'react';
@@ -10,21 +10,36 @@ import { Product } from '../domain/types';
 
 interface Props {
   product: Product;
-  onBuy: (product: Product, quantity: number) => void;
+  inCartQuantity?: number;
+  onAddToCart: (product: Product, quantity: number) => void;
 }
 
-export const ProductCard: React.FC<Props> = ({ product, onBuy }) => {
-  const [quantity, setQuantity] = useState(1);
+export const ProductCard: React.FC<Props> = ({
+  product,
+  inCartQuantity = 0,
+  onAddToCart,
+}) => {
+  const [quantity, setQuantity] = useState<number>(1);
+  const remainingStock = Math.max(0, product.availableStock - inCartQuantity);
 
   useEffect(() => {
-    if (product.availableStock > 0 && quantity > product.availableStock) {
-      setQuantity(product.availableStock);
+    if (remainingStock > 0 && quantity > remainingStock) {
+      setQuantity(remainingStock);
     }
-  }, [product.availableStock, quantity]);
+  }, [remainingStock, quantity]);
 
-  const handleBuyClick = (): void => {
-    onBuy(product, quantity);
+  const handleAddToCartClick = (): void => {
+    onAddToCart(product, quantity);
   };
+
+  let stockLabel: string;
+  if (product.availableStock <= 0) {
+    stockLabel = 'Sold out';
+  } else if (inCartQuantity > 0) {
+    stockLabel = `${remainingStock} available (${inCartQuantity} in cart)`;
+  } else {
+    stockLabel = `${product.availableStock} in stock`;
+  }
 
   return (
     <div className="product-card">
@@ -32,9 +47,7 @@ export const ProductCard: React.FC<Props> = ({ product, onBuy }) => {
       <p className="product-description">{product.description}</p>
       <div className="product-meta">
         <span className="product-price">${product.price.toFixed(2)}</span>
-        <span className="product-stock">
-          {product.availableStock > 0 ? `${product.availableStock} in stock` : 'Sold out'}
-        </span>
+        <span className="product-stock">{stockLabel}</span>
       </div>
       <div className="buy-section">
         <label>
@@ -42,14 +55,19 @@ export const ProductCard: React.FC<Props> = ({ product, onBuy }) => {
           <input
             type="number"
             min={1}
-            max={product.availableStock}
+            max={Math.max(1, remainingStock)}
             value={quantity}
-            onChange={e => setQuantity(Number(e.target.value))}
+            onChange={(e): void => setQuantity(Number(e.target.value))}
+            disabled={remainingStock <= 0}
             required
           />
         </label>
-        <button className="buy-button" onClick={handleBuyClick} disabled={product.availableStock <= 0}>
-          Buy
+        <button
+          className="buy-button"
+          onClick={handleAddToCartClick}
+          disabled={remainingStock <= 0}
+        >
+          Add to Cart
         </button>
       </div>
     </div>

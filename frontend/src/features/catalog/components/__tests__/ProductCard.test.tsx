@@ -3,7 +3,7 @@ import { ProductCard } from '../ProductCard';
 import { Product } from '../../domain/types';
 
 describe('ProductCard', () => {
-  const onBuy = jest.fn();
+  const onAddToCart = jest.fn();
 
   const inStockProduct: Product = {
     id: 'prod-123',
@@ -25,35 +25,88 @@ describe('ProductCard', () => {
     jest.clearAllMocks();
   });
 
-  it('should render product information correctly for in-stock items', () => {
-    render(<ProductCard product={inStockProduct} onBuy={onBuy} />);
+  it('should render product information correctly for in-stock items with none in cart', () => {
+    render(<ProductCard product={inStockProduct} onAddToCart={onAddToCart} />);
 
     expect(screen.getByRole('heading', { name: 'Wireless Mouse' })).toBeInTheDocument();
     expect(screen.getByText('Ergonomic 2.4GHz mouse')).toBeInTheDocument();
     expect(screen.getByText('$29.99')).toBeInTheDocument();
     expect(screen.getByText('15 in stock')).toBeInTheDocument();
+
+    const button = screen.getByRole('button', { name: 'Add to Cart' });
+    expect(button).toBeEnabled();
   });
 
-  it('should render "Sold out" when availableStock is 0', () => {
-    render(<ProductCard product={soldOutProduct} onBuy={onBuy} />);
+  it('should display remaining stock and in-cart count when inCartQuantity > 0', () => {
+    render(
+      <ProductCard
+        product={inStockProduct}
+        inCartQuantity={4}
+        onAddToCart={onAddToCart}
+      />,
+    );
+
+    expect(screen.getByText('11 available (4 in cart)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeEnabled();
+  });
+
+  it('should render "Sold out" and disable controls when availableStock is 0', () => {
+    render(<ProductCard product={soldOutProduct} onAddToCart={onAddToCart} />);
 
     expect(screen.getByRole('heading', { name: 'Vintage Camera' })).toBeInTheDocument();
     expect(screen.getByText('$199.50')).toBeInTheDocument();
     expect(screen.getByText('Sold out')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Qty:/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
   });
 
-  it('should call onBuy with product and quantity when Buy is clicked', () => {
-    render(<ProductCard product={inStockProduct} onBuy={onBuy} />);
+  it('should disable input and Add to Cart button when all available stock is already in cart', () => {
+    render(
+      <ProductCard
+        product={inStockProduct}
+        inCartQuantity={15}
+        onAddToCart={onAddToCart}
+      />,
+    );
 
-    fireEvent.click(screen.getByText('Buy'));
-
-    expect(onBuy).toHaveBeenCalledWith(inStockProduct, 1);
+    expect(screen.getByText('0 available (15 in cart)')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Qty:/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
   });
 
-  it('should disable Buy button when product is sold out', () => {
-    render(<ProductCard product={soldOutProduct} onBuy={onBuy} />);
+  it('should call onAddToCart with product and selected quantity when Add to Cart is clicked', () => {
+    render(<ProductCard product={inStockProduct} onAddToCart={onAddToCart} />);
 
-    const buyButton = screen.getByText('Buy');
-    expect(buyButton).toBeDisabled();
+    const qtyInput = screen.getByLabelText(/Qty:/i);
+    fireEvent.change(qtyInput, { target: { value: '3' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));
+
+    expect(onAddToCart).toHaveBeenCalledWith(inStockProduct, 3);
+  });
+
+  it('should clamp quantity to remainingStock when user enters a larger value or remainingStock drops', () => {
+    const { rerender } = render(
+      <ProductCard
+        product={inStockProduct}
+        inCartQuantity={5}
+        onAddToCart={onAddToCart}
+      />,
+    );
+
+    const qtyInput = screen.getByLabelText(/Qty:/i) as HTMLInputElement;
+    // Remaining stock is 10 (15 - 5)
+    fireEvent.change(qtyInput, { target: { value: '99' } });
+    expect(qtyInput.value).toBe('10');
+
+    // Increase inCartQuantity to 12 -> remainingStock becomes 3, clamping quantity from 10 to 3
+    rerender(
+      <ProductCard
+        product={inStockProduct}
+        inCartQuantity={12}
+        onAddToCart={onAddToCart}
+      />,
+    );
+    expect(qtyInput.value).toBe('3');
   });
 });

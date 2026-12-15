@@ -1,15 +1,19 @@
-// src/features/catalog/api/orderApi.ts
+// src/features/cart/api/orderApi.ts
 // ─────────────────────────────────────────────────────────────────────────────
-// API adapter for creating orders and subscribing to real-time order status
-// updates via Server-Sent Events (SSE).
+// API adapter for creating multi-item orders and subscribing to real-time order
+// status updates via Server-Sent Events (SSE).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { httpClient } from '../../../shared/api/httpClient';
 import { getEnv } from '../../../shared/config/env';
 
-export interface CreateOrderPayload {
+export interface OrderItemPayload {
   productId: string;
   quantity: number;
+}
+
+export interface CreateOrderPayload {
+  items: OrderItemPayload[];
   customerEmail: string;
 }
 
@@ -23,8 +27,7 @@ export interface CreateOrderResponse {
 export interface OrderStatusUpdate {
   eventId: string;
   orderId: string;
-  productId: string;
-  quantity: number;
+  items: OrderItemPayload[];
   status: 'completed' | 'cancelled';
   reason?: string;
   timestamp: string;
@@ -37,7 +40,6 @@ export interface OrderEventHandlers {
 
 export const orderApi = {
   async createOrder(payload: CreateOrderPayload): Promise<CreateOrderResponse> {
-    // POST to /orders (order routes defined in the backend)
     return httpClient.post<CreateOrderResponse>('/orders', payload);
   },
 

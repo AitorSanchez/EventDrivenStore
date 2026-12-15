@@ -8,7 +8,7 @@ describe('orderApi', () => {
     jest.clearAllMocks();
   });
 
-  it('should POST to /orders when createOrder is called', async () => {
+  it('should POST multi-item order payload to /orders when createOrder is called', async () => {
     const response = {
       message: 'Order accepted',
       orderId: 'order-1',
@@ -17,17 +17,17 @@ describe('orderApi', () => {
     };
     (httpClient.post as jest.Mock).mockResolvedValue(response);
 
-    const result = await orderApi.createOrder({
-      productId: 'p1',
-      quantity: 2,
+    const payload = {
+      items: [
+        { productId: 'p1', quantity: 2 },
+        { productId: 'p2', quantity: 1 },
+      ],
       customerEmail: 'test@example.com',
-    });
+    };
 
-    expect(httpClient.post).toHaveBeenCalledWith('/orders', {
-      productId: 'p1',
-      quantity: 2,
-      customerEmail: 'test@example.com',
-    });
+    const result = await orderApi.createOrder(payload);
+
+    expect(httpClient.post).toHaveBeenCalledWith('/orders', payload);
     expect(result).toEqual(response);
   });
 
@@ -55,8 +55,7 @@ describe('orderApi', () => {
       const payload = {
         eventId: 'evt-2',
         orderId: 'order-42',
-        productId: 'p1',
-        quantity: 1,
+        items: [{ productId: 'p1', quantity: 1 }],
         status: 'completed',
         timestamp: '2026-01-01T00:00:00.000Z',
       };
