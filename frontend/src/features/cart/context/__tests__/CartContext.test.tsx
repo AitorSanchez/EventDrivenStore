@@ -2,8 +2,13 @@ import React from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { CartProvider, useCart } from '../CartContext';
 import { Product } from '../../../catalog/domain/types';
+import { CART_STORAGE_KEY } from '../../storage/cartStorage';
 
 describe('CartContext', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
   const lamp: Product = {
     id: 'p1',
     name: 'Desk Lamp',
@@ -103,6 +108,35 @@ describe('CartContext', () => {
       result.current.clearCart();
     });
     expect(result.current.items).toHaveLength(0);
+  });
+
+  it('persists cart changes to localStorage', () => {
+    const { result } = renderHook(() => useCart(), { wrapper });
+
+    act(() => {
+      result.current.addItem(lamp, 2);
+    });
+
+    const stored = JSON.parse(window.localStorage.getItem(CART_STORAGE_KEY) ?? '[]');
+    expect(stored).toEqual([{ product: lamp, quantity: 2 }]);
+
+    act(() => {
+      result.current.clearCart();
+    });
+    expect(window.localStorage.getItem(CART_STORAGE_KEY)).toBeNull();
+  });
+
+  it('restores the cart from localStorage on mount', () => {
+    window.localStorage.setItem(
+      CART_STORAGE_KEY,
+      JSON.stringify([{ product: lamp, quantity: 3 }]),
+    );
+
+    const { result } = renderHook(() => useCart(), { wrapper });
+
+    expect(result.current.items).toEqual([{ product: lamp, quantity: 3 }]);
+    expect(result.current.totalItems).toBe(3);
+    expect(result.current.totalPrice).toBe(75);
   });
 });
 

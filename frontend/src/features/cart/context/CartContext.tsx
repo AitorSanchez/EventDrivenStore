@@ -3,9 +3,17 @@
 // Application-wide shopping cart state and operations.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Product } from '../../catalog/domain/types';
 import { AddToCartResult, CartItem } from '../domain/types';
+import { loadCart, saveCart } from '../storage/cartStorage';
 
 export interface CartContextValue {
   items: CartItem[];
@@ -21,7 +29,13 @@ export interface CartContextValue {
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>([]);
+  // Lazy initializer: reads localStorage once, on first render only.
+  const [items, setItems] = useState<CartItem[]>(loadCart);
+
+  // Persist every change so the cart survives page reloads.
+  useEffect(() => {
+    saveCart(items);
+  }, [items]);
 
   const getItemQuantity = useCallback(
     (productId: string): number => {
