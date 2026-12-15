@@ -16,8 +16,7 @@ describe('DefaultPaymentProcessor', () => {
     const result = await processor.processPayment({
       eventId: '11111111-1111-1111-1111-111111111111',
       orderId: 'order-1',
-      productId: 'prod-1',
-      quantity: 1,
+      items: [{ productId: 'prod-1', quantity: 1 }],
       customerEmail: 'good@example.com',
       reservedAt: new Date().toISOString(),
     });
@@ -28,8 +27,7 @@ describe('DefaultPaymentProcessor', () => {
     const result = await processor.processPayment({
       eventId: '11111111-1111-1111-1111-111111111111',
       orderId: 'order-2',
-      productId: 'prod-1',
-      quantity: 1,
+      items: [{ productId: 'prod-1', quantity: 1 }],
       customerEmail: 'payment-failure@example.com',
       reservedAt: new Date().toISOString(),
     });
@@ -46,8 +44,10 @@ describe('OrderCreatedHandler', () => {
   const sampleEvent: OrderCreatedEvent = {
     eventId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
     orderId: 'order-123',
-    productId: 'product-123',
-    quantity: 2,
+    items: [
+      { productId: 'product-123', quantity: 2 },
+      { productId: 'product-456', quantity: 3 },
+    ],
     customerEmail: 'customer@example.com',
     reservedAt: new Date().toISOString(),
   };
@@ -63,7 +63,7 @@ describe('OrderCreatedHandler', () => {
     handler = new OrderCreatedHandler(mockPaymentProcessor, mockEventPublisher);
   });
 
-  it('finalizes order and clears reservation on payment success', async () => {
+  it('finalizes order and clears reservation for all items on payment success', async () => {
     (ProcessedEvent.findOne as jest.Mock).mockResolvedValue(null);
     (Order.findById as jest.Mock).mockResolvedValue({
       _id: 'order-123',
@@ -74,8 +74,12 @@ describe('OrderCreatedHandler', () => {
     const result = await handler.handle(sampleEvent);
 
     expect(result.status).toBe('completed');
-    expect(Product.findByIdAndUpdate).toHaveBeenCalledWith('product-123', {
+    expect(Product.findByIdAndUpdate).toHaveBeenCalledTimes(2);
+    expect(Product.findByIdAndUpdate).toHaveBeenNthCalledWith(1, 'product-123', {
       $inc: { reservedStock: -2 },
+    });
+    expect(Product.findByIdAndUpdate).toHaveBeenNthCalledWith(2, 'product-456', {
+      $inc: { reservedStock: -3 },
     });
     expect(Order.findByIdAndUpdate).toHaveBeenCalledWith('order-123', {
       $set: { status: 'completed' },
@@ -88,13 +92,12 @@ describe('OrderCreatedHandler', () => {
       'order.status.completed',
       expect.objectContaining({
         orderId: 'order-123',
-        productId: 'product-123',
-        quantity: 2,
+        items: sampleEvent.items,
       }),
     );
   });
 
-  it('rolls back reservation and cancels order on payment failure (Saga compensation)', async () => {
+  it('rolls back reservation for all items and cancels order on payment failure (Saga compensation)', async () => {
     (ProcessedEvent.findOne as jest.Mock).mockResolvedValue(null);
     (Order.findById as jest.Mock).mockResolvedValue({
       _id: 'order-123',
@@ -109,15 +112,18 @@ describe('OrderCreatedHandler', () => {
 
     expect(result.status).toBe('cancelled');
     expect(result.reason).toBe('Insufficient funds');
-    expect(Product.findByIdAndUpdate).toHaveBeenCalledWith('product-123', {
+    expect(Product.findByIdAndUpdate).toHaveBeenCalledTimes(2);
+    expect(Product.findByIdAndUpdate).toHaveBeenNthCalledWith(1, 'product-123', {
       $inc: { reservedStock: -2, availableStock: 2 },
+    });
+    expect(Product.findByIdAndUpdate).toHaveBeenNthCalledWith(2, 'product-456', {
+      $inc: { reservedStock: -3, availableStock: 3 },
     });
     expect(mockEventPublisher.publish).toHaveBeenCalledWith(
       'order.status.cancelled',
       expect.objectContaining({
         orderId: 'order-123',
-        productId: 'product-123',
-        quantity: 2,
+        items: sampleEvent.items,
         reason: 'Insufficient funds',
       }),
     );

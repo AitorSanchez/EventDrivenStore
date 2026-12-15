@@ -10,8 +10,10 @@ describe('OrderCreatedConsumer', () => {
   const validPayload = {
     eventId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
     orderId: 'order-123',
-    productId: 'product-123',
-    quantity: 2,
+    items: [
+      { productId: 'product-123', quantity: 2 },
+      { productId: 'product-456', quantity: 1 },
+    ],
     customerEmail: 'customer@example.com',
     reservedAt: new Date().toISOString(),
   };

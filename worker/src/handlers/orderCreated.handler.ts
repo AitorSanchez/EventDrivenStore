@@ -35,8 +35,8 @@ export class OrderCreatedHandler {
   ) {}
 
   async handle(event: OrderCreatedEvent): Promise<ProcessOrderResult> {
-    const { eventId, orderId, productId, quantity } = event;
-    logger.info({ eventId, orderId, productId, quantity }, 'Handling order.created event');
+    const { eventId, orderId, items } = event;
+    logger.info({ eventId, orderId, itemCount: items.length }, 'Handling order.created event');
 
     // ── Idempotency Check ───────────────────────────────────────────────────
     const alreadyProcessed = await ProcessedEvent.findOne({ eventId });
@@ -63,10 +63,12 @@ export class OrderCreatedHandler {
       // ── Success Path: Finalize Order ──────────────────────────────────────
       logger.info({ orderId }, 'Payment approved. Finalizing order.');
 
-      // Clear the reserved stock (stock was already deducted from availableStock in API)
-      await Product.findByIdAndUpdate(productId, {
-        $inc: { reservedStock: -quantity },
-      });
+      // Clear the reserved stock for each item (already deducted from availableStock in API)
+      for (const item of items) {
+        await Product.findByIdAndUpdate(item.productId, {
+          $inc: { reservedStock: -item.quantity },
+        });
+      }
 
       // Mark order as completed
       await Order.findByIdAndUpdate(orderId, {
@@ -79,8 +81,7 @@ export class OrderCreatedHandler {
       this.eventPublisher?.publish('order.status.completed', {
         eventId: randomUUID(),
         orderId,
-        productId,
-        quantity,
+        items,
         completedAt: new Date().toISOString(),
       });
 
@@ -91,13 +92,15 @@ export class OrderCreatedHandler {
       const reason = payment.reason ?? 'Payment processing failed';
       logger.warn({ orderId, reason }, 'Payment failed. Compensating reservation.');
 
-      // Return reserved stock to available stock
-      await Product.findByIdAndUpdate(productId, {
-        $inc: {
-          reservedStock: -quantity,
-          availableStock: quantity,
-        },
-      });
+      // Return reserved stock to available stock for each item
+      for (const item of items) {
+        await Product.findByIdAndUpdate(item.productId, {
+          $inc: {
+            reservedStock: -item.quantity,
+            availableStock: item.quantity,
+          },
+        });
+      }
 
       // Mark order as cancelled
       await Order.findByIdAndUpdate(orderId, {
@@ -110,8 +113,7 @@ export class OrderCreatedHandler {
       this.eventPublisher?.publish('order.status.cancelled', {
         eventId: randomUUID(),
         orderId,
-        productId,
-        quantity,
+        items,
         reason,
         cancelledAt: new Date().toISOString(),
       });
