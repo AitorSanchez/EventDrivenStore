@@ -7,23 +7,42 @@
 import { Channel, ConsumeMessage } from 'amqplib';
 import pino from 'pino';
 import { OrderEventsService } from '../../services/orderEvents.service';
-import { OrderCancelledEvent, OrderCompletedEvent, OrderStatusUpdateEvent } from '../../../types/events';
+import {
+  OrderCancelledEvent,
+  OrderCompletedEvent,
+  OrderItem,
+  OrderStatusUpdateEvent,
+} from '../../../types/events';
 
 const logger = pino({ name: 'order-status-subscriber' });
+
+function isValidItems(items: unknown): items is OrderItem[] {
+  return (
+    Array.isArray(items) &&
+    items.length > 0 &&
+    items.every(
+      (item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as OrderItem).productId === 'string' &&
+        (item as OrderItem).productId.length > 0 &&
+        typeof (item as OrderItem).quantity === 'number',
+    )
+  );
+}
 
 function parseStatusEvent(routingKey: string, payload: unknown): OrderStatusUpdateEvent | null {
   if (typeof payload !== 'object' || payload === null) return null;
 
   if (routingKey === 'order.status.completed') {
     const data = payload as Partial<OrderCompletedEvent>;
-    if (!data.eventId || !data.orderId || !data.productId || typeof data.quantity !== 'number') {
+    if (!data.eventId || !data.orderId || !isValidItems(data.items)) {
       return null;
     }
     return {
       eventId: data.eventId,
       orderId: data.orderId,
-      productId: data.productId,
-      quantity: data.quantity,
+      items: data.items,
       status: 'completed',
       timestamp: data.completedAt ?? new Date().toISOString(),
     };
@@ -31,14 +50,13 @@ function parseStatusEvent(routingKey: string, payload: unknown): OrderStatusUpda
 
   if (routingKey === 'order.status.cancelled') {
     const data = payload as Partial<OrderCancelledEvent>;
-    if (!data.eventId || !data.orderId || !data.productId || typeof data.quantity !== 'number') {
+    if (!data.eventId || !data.orderId || !isValidItems(data.items)) {
       return null;
     }
     return {
       eventId: data.eventId,
       orderId: data.orderId,
-      productId: data.productId,
-      quantity: data.quantity,
+      items: data.items,
       status: 'cancelled',
       reason: data.reason,
       timestamp: data.cancelledAt ?? new Date().toISOString(),

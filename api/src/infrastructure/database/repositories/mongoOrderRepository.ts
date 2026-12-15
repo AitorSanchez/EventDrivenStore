@@ -9,14 +9,23 @@ import {
   IOrderRepository,
   OrderData,
   OrderViewData,
+  OrderViewItem,
   CreatePendingOrderData,
 } from '../../../ports/orderRepository.port';
+
+interface PopulatedProductDoc {
+  _id?: { toString(): string } | string;
+  name: string;
+  price: number;
+}
 
 export class MongoOrderRepository implements IOrderRepository {
   async createPending(data: CreatePendingOrderData): Promise<OrderData> {
     const doc = await new Order({
-      productId: data.productId,
-      quantity: data.quantity,
+      items: data.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      })),
       customerEmail: data.customerEmail,
       status: 'pending',
       eventId: data.eventId,
@@ -24,8 +33,10 @@ export class MongoOrderRepository implements IOrderRepository {
 
     return {
       id: doc._id.toString(),
-      productId: doc.productId.toString(),
-      quantity: doc.quantity,
+      items: doc.items.map((item) => ({
+        productId: item.productId.toString(),
+        quantity: item.quantity,
+      })),
       customerEmail: doc.customerEmail,
       status: doc.status,
       eventId: doc.eventId,
@@ -35,26 +46,42 @@ export class MongoOrderRepository implements IOrderRepository {
   }
 
   async findByIdPopulated(id: string): Promise<OrderViewData | null> {
-    const doc = await Order.findById(id).populate('productId', 'name price');
+    const doc = await Order.findById(id).populate('items.productId', 'name price');
     if (!doc) return null;
 
-    // After populate, productId is either a populated object or an ObjectId
-    const populated = doc.productId as unknown as
-      | { name: string; price: number }
-      | undefined;
+    const items: OrderViewItem[] = doc.items.map((item) => {
+      const rawProduct = item.productId as unknown as
+        | PopulatedProductDoc
+        | { toString(): string }
+        | null
+        | undefined;
+
+      if (rawProduct && typeof rawProduct === 'object' && 'name' in rawProduct) {
+        const productId = rawProduct._id !== undefined ? rawProduct._id.toString() : '';
+        return {
+          productId,
+          quantity: item.quantity,
+          product: {
+            name: rawProduct.name,
+            price: rawProduct.price,
+          },
+        };
+      }
+
+      return {
+        productId: rawProduct ? rawProduct.toString() : '',
+        quantity: item.quantity,
+      };
+    });
 
     return {
       id: doc._id.toString(),
-      productId: doc._id.toString(),
-      quantity: doc.quantity,
+      items,
       customerEmail: doc.customerEmail,
       status: doc.status,
       eventId: doc.eventId,
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
-      product: populated && 'name' in populated
-        ? { name: populated.name, price: populated.price }
-        : undefined,
     };
   }
 }

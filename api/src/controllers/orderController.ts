@@ -13,8 +13,7 @@ export async function createOrder(
 ): Promise<void> {
   try {
     const command = new CreateOrderCommand(
-      req.body.productId,
-      req.body.quantity,
+      req.body.items,
       req.body.customerEmail,
     );
     const { order, eventId } = await commandBus.execute<CreateOrderResult>(command);
@@ -77,8 +76,7 @@ export async function streamOrderEvents(
       sendAndClose({
         eventId: order.eventId,
         orderId: order.id,
-        productId: order.productId,
-        quantity: order.quantity,
+        items: order.items.map(({ productId, quantity }) => ({ productId, quantity })),
         status: order.status,
         timestamp: order.updatedAt instanceof Date ? order.updatedAt.toISOString() : String(order.updatedAt),
       });

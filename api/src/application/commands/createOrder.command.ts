@@ -4,14 +4,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Command } from '../bus/commandBus';
+import { OrderItem } from '../../ports/orderRepository.port';
 
 export class CreateOrderCommand implements Command {
   static readonly COMMAND_TYPE = 'CreateOrder';
   readonly type = CreateOrderCommand.COMMAND_TYPE;
 
   constructor(
-    public readonly productId: string,
-    public readonly quantity: number,
+    public readonly items: OrderItem[],
     public readonly customerEmail: string,
   ) {}
 }

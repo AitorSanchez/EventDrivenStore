@@ -15,8 +15,7 @@ describe('OrderEventsService', () => {
     const event: OrderStatusUpdateEvent = {
       eventId: 'evt-1',
       orderId: 'order-1',
-      productId: 'prod-1',
-      quantity: 2,
+      items: [{ productId: 'prod-1', quantity: 2 }],
       status: 'completed',
       timestamp: '2026-01-01T00:00:00.000Z',
     };

@@ -17,12 +17,16 @@ describe('GetOrderByIdHandler', () => {
   it('delegates to orderRepo.findByIdPopulated and returns the order view', async () => {
     const mockView: OrderViewData = {
       id: 'order-1',
-      productId: 'prod-1',
-      product: {
-        name: 'Item',
-        price: 25,
-      },
-      quantity: 1,
+      items: [
+        {
+          productId: 'prod-1',
+          quantity: 1,
+          product: {
+            name: 'Item',
+            price: 25,
+          },
+        },
+      ],
       customerEmail: 'user@example.com',
       status: 'pending',
       eventId: 'evt-1',

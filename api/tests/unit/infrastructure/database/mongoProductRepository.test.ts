@@ -68,6 +68,17 @@ describe('MongoProductRepository', () => {
     expect(success).toBe(false);
   });
 
+  it('releases reservation with atomic $inc on availableStock and reservedStock', async () => {
+    (Product.findOneAndUpdate as jest.Mock).mockResolvedValue(mockProductDoc);
+
+    await repo.releaseReservation(mockId, 4);
+    expect(Product.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: mockId },
+      { $inc: { availableStock: 4, reservedStock: -4 } },
+      { new: true }
+    );
+  });
+
   it('creates product through Mongoose model save', async () => {
     (Product as unknown as jest.Mock).mockImplementation(() => ({
       save: jest.fn().mockResolvedValue(mockProductDoc),

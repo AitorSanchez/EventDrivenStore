@@ -15,6 +15,7 @@ describe('CreateOrderHandler', () => {
     mockProductRepo = {
       findById: jest.fn(),
       reserveStock: jest.fn(),
+      releaseReservation: jest.fn(),
       findAll: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -29,14 +30,22 @@ describe('CreateOrderHandler', () => {
     handler = new CreateOrderHandler(mockProductRepo, mockOrderRepo, mockPublisher);
   });
 
-  const command = new CreateOrderCommand('prod-123', 2, 'customer@example.com');
+  const command = new CreateOrderCommand(
+    [
+      { productId: 'prod-1', quantity: 2 },
+      { productId: 'prod-2', quantity: 1 },
+    ],
+    'customer@example.com',
+  );
 
-  it('reserves stock, creates pending order, and publishes event on success', async () => {
+  it('reserves stock for all items, creates pending order, and publishes event on success', async () => {
     mockProductRepo.reserveStock.mockResolvedValue(true);
     const mockOrder = {
       id: 'order-123',
-      productId: 'prod-123',
-      quantity: 2,
+      items: [
+        { productId: 'prod-1', quantity: 2 },
+        { productId: 'prod-2', quantity: 1 },
+      ],
       customerEmail: 'customer@example.com',
       status: 'pending' as const,
       eventId: 'evt-123',
@@ -47,11 +56,15 @@ describe('CreateOrderHandler', () => {
 
     const result = await handler.execute(command);
 
-    expect(mockProductRepo.reserveStock).toHaveBeenCalledWith('prod-123', 2);
+    expect(mockProductRepo.reserveStock).toHaveBeenNthCalledWith(1, 'prod-1', 2);
+    expect(mockProductRepo.reserveStock).toHaveBeenNthCalledWith(2, 'prod-2', 1);
+    expect(mockProductRepo.releaseReservation).not.toHaveBeenCalled();
     expect(mockOrderRepo.createPending).toHaveBeenCalledWith(
       expect.objectContaining({
-        productId: 'prod-123',
-        quantity: 2,
+        items: [
+          { productId: 'prod-1', quantity: 2 },
+          { productId: 'prod-2', quantity: 1 },
+        ],
         customerEmail: 'customer@example.com',
       })
     );
@@ -59,8 +72,10 @@ describe('CreateOrderHandler', () => {
       'order.created',
       expect.objectContaining({
         orderId: 'order-123',
-        productId: 'prod-123',
-        quantity: 2,
+        items: [
+          { productId: 'prod-1', quantity: 2 },
+          { productId: 'prod-2', quantity: 1 },
+        ],
         customerEmail: 'customer@example.com',
       })
     );
@@ -68,29 +83,68 @@ describe('CreateOrderHandler', () => {
     expect(typeof result.eventId).toBe('string');
   });
 
-  it('throws NotFoundError when reservation fails and product does not exist', async () => {
-    mockProductRepo.reserveStock.mockResolvedValue(false);
+  it('merges duplicate productId entries before reserving stock', async () => {
+    mockProductRepo.reserveStock.mockResolvedValue(true);
+    const mergedItems = [{ productId: 'prod-1', quantity: 5 }];
+    mockOrderRepo.createPending.mockResolvedValue({
+      id: 'order-merged',
+      items: mergedItems,
+      customerEmail: 'customer@example.com',
+      status: 'pending',
+      eventId: 'evt-merged',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const dupCommand = new CreateOrderCommand(
+      [
+        { productId: 'prod-1', quantity: 2 },
+        { productId: 'prod-1', quantity: 3 },
+      ],
+      'customer@example.com',
+    );
+
+    await handler.execute(dupCommand);
+
+    expect(mockProductRepo.reserveStock).toHaveBeenCalledTimes(1);
+    expect(mockProductRepo.reserveStock).toHaveBeenCalledWith('prod-1', 5);
+    expect(mockOrderRepo.createPending).toHaveBeenCalledWith(
+      expect.objectContaining({ items: mergedItems }),
+    );
+  });
+
+  it('rolls back earlier reservations and throws NotFoundError when a later product does not exist', async () => {
+    mockProductRepo.reserveStock
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    mockProductRepo.releaseReservation.mockResolvedValue(undefined);
     mockProductRepo.findById.mockResolvedValue(null);
 
     await expect(handler.execute(command)).rejects.toThrow(NotFoundError);
-    expect(mockProductRepo.findById).toHaveBeenCalledWith('prod-123');
+    expect(mockProductRepo.releaseReservation).toHaveBeenCalledTimes(1);
+    expect(mockProductRepo.releaseReservation).toHaveBeenCalledWith('prod-1', 2);
+    expect(mockProductRepo.findById).toHaveBeenCalledWith('prod-2');
     expect(mockOrderRepo.createPending).not.toHaveBeenCalled();
     expect(mockPublisher.publish).not.toHaveBeenCalled();
   });
 
-  it('throws InsufficientStockError when reservation fails and product has insufficient stock', async () => {
-    mockProductRepo.reserveStock.mockResolvedValue(false);
+  it('rolls back earlier reservations and throws InsufficientStockError when a product lacks stock', async () => {
+    mockProductRepo.reserveStock
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    mockProductRepo.releaseReservation.mockResolvedValue(undefined);
     mockProductRepo.findById.mockResolvedValue({
-      id: 'prod-123',
+      id: 'prod-2',
       name: 'Widget',
       price: 10,
-      availableStock: 1,
+      availableStock: 0,
       reservedStock: 0,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
 
     await expect(handler.execute(command)).rejects.toThrow(InsufficientStockError);
+    expect(mockProductRepo.releaseReservation).toHaveBeenCalledWith('prod-1', 2);
     expect(mockOrderRepo.createPending).not.toHaveBeenCalled();
     expect(mockPublisher.publish).not.toHaveBeenCalled();
   });

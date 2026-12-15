@@ -10,6 +10,7 @@ describe('GetProductByIdHandler', () => {
     mockProductRepo = {
       findById: jest.fn(),
       reserveStock: jest.fn(),
+      releaseReservation: jest.fn(),
       findAll: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),

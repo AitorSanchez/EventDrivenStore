@@ -23,8 +23,7 @@ const productId = new mongoose.Types.ObjectId().toString();
 const orderId = new mongoose.Types.ObjectId().toString();
 
 const validOrderPayload = {
-  productId,
-  quantity: 2,
+  items: [{ productId, quantity: 2 }],
   customerEmail: 'buyer@example.com',
 };
 
@@ -35,7 +34,15 @@ describe('Order Routes Integration', () => {
     it('returns 400 on invalid payload (missing customerEmail)', async () => {
       const res = await request(app)
         .post('/orders')
-        .send({ productId, quantity: 1 });
+        .send({ items: [{ productId, quantity: 1 }] });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('returns 400 on invalid payload (empty items array)', async () => {
+      const res = await request(app)
+        .post('/orders')
+        .send({ items: [], customerEmail: 'buyer@example.com' });
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('VALIDATION_ERROR');
     });
@@ -48,7 +55,7 @@ describe('Order Routes Integration', () => {
 
       const res = await request(app)
         .post('/orders')
-        .send({ ...validOrderPayload, quantity: 999 });
+        .send({ items: [{ productId, quantity: 999 }], customerEmail: 'buyer@example.com' });
 
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('INSUFFICIENT_STOCK');
@@ -72,8 +79,7 @@ describe('Order Routes Integration', () => {
       const mockResult = {
         order: {
           id: orderId,
-          productId,
-          quantity: 2,
+          items: [{ productId, quantity: 2 }],
           customerEmail: 'buyer@example.com',
           status: 'pending',
           createdAt: new Date().toISOString(),
@@ -106,20 +112,24 @@ describe('Order Routes Integration', () => {
     it('returns 200 and the order when found', async () => {
       const mockOrder = {
         id: orderId,
-        productId,
-        quantity: 2,
+        items: [
+          {
+            productId,
+            quantity: 2,
+            product: { name: 'Widget', price: 9.99 },
+          },
+        ],
         customerEmail: 'buyer@example.com',
         status: 'pending',
         eventId: 'test-event-uuid',
         createdAt: new Date().toISOString(),
-        product: { name: 'Widget', price: 9.99 },
       };
       mockQueryExecute.mockResolvedValue(mockOrder);
 
       const res = await request(app).get(`/orders/${orderId}`);
       expect(res.status).toBe(200);
       expect(res.body.id).toBe(orderId);
-      expect(res.body.product.name).toBe('Widget');
+      expect(res.body.items[0].product.name).toBe('Widget');
     });
   });
 });

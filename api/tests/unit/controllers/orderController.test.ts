@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { streamOrderEvents } from '../../../src/controllers/orderController';
-import { queryBus, orderEventsService } from '../../../src/container';
+import { createOrder, streamOrderEvents } from '../../../src/controllers/orderController';
+import { commandBus, queryBus, orderEventsService } from '../../../src/container';
+import { CreateOrderCommand } from '../../../src/application/commands/createOrder.command';
 import { OrderStatusUpdateEvent } from '../../../src/types/events';
 
 jest.mock('../../../src/container', () => ({
@@ -10,6 +11,49 @@ jest.mock('../../../src/container', () => ({
     subscribe: jest.fn(),
   },
 }));
+
+describe('orderController.createOrder', () => {
+  it('dispatches CreateOrderCommand with items and customerEmail and returns 202', async () => {
+    const req = {
+      body: {
+        items: [
+          { productId: 'prod-1', quantity: 2 },
+          { productId: 'prod-2', quantity: 1 },
+        ],
+        customerEmail: 'buyer@example.com',
+      },
+    } as Partial<Request>;
+    const res = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn().mockReturnThis(),
+    } as Partial<Response>;
+    const next = jest.fn();
+
+    (commandBus.execute as jest.Mock).mockResolvedValue({
+      order: { id: 'order-99', status: 'pending' },
+      eventId: 'evt-99',
+    });
+
+    await createOrder(req as Request, res as Response, next);
+
+    expect(commandBus.execute).toHaveBeenCalledWith(
+      expect.any(CreateOrderCommand),
+    );
+    const dispatched = (commandBus.execute as jest.Mock).mock.calls[0][0] as CreateOrderCommand;
+    expect(dispatched.items).toEqual([
+      { productId: 'prod-1', quantity: 2 },
+      { productId: 'prod-2', quantity: 1 },
+    ]);
+    expect(dispatched.customerEmail).toBe('buyer@example.com');
+    expect(res.status).toHaveBeenCalledWith(202);
+    expect(res.json).toHaveBeenCalledWith({
+      message: 'Order accepted. Payment is being processed.',
+      orderId: 'order-99',
+      status: 'pending',
+      eventId: 'evt-99',
+    });
+  });
+});
 
 describe('orderController.streamOrderEvents', () => {
   let req: Partial<Request>;
@@ -62,8 +106,7 @@ describe('orderController.streamOrderEvents', () => {
     const updatedAt = new Date('2026-01-01T00:00:00.000Z');
     (queryBus.execute as jest.Mock).mockResolvedValue({
       id: 'order-1',
-      productId: 'prod-1',
-      quantity: 2,
+      items: [{ productId: 'prod-1', quantity: 2 }],
       status: 'completed',
       eventId: 'evt-1',
       updatedAt,
@@ -76,6 +119,7 @@ describe('orderController.streamOrderEvents', () => {
       expect.stringContaining('event: order.status\ndata: '),
     );
     expect(res.write).toHaveBeenCalledWith(expect.stringContaining('"status":"completed"'));
+    expect(res.write).toHaveBeenCalledWith(expect.stringContaining('"items":[{"productId":"prod-1","quantity":2}]'));
     expect(res.end).toHaveBeenCalledTimes(1);
     expect(orderEventsService.subscribe).not.toHaveBeenCalled();
   });
@@ -83,8 +127,7 @@ describe('orderController.streamOrderEvents', () => {
   it('subscribes when order is pending, emits on update, and cleans up', async () => {
     (queryBus.execute as jest.Mock).mockResolvedValue({
       id: 'order-1',
-      productId: 'prod-1',
-      quantity: 1,
+      items: [{ productId: 'prod-1', quantity: 1 }],
       status: 'pending',
       eventId: 'evt-1',
       updatedAt: new Date(),
@@ -109,8 +152,7 @@ describe('orderController.streamOrderEvents', () => {
     const update: OrderStatusUpdateEvent = {
       eventId: 'evt-2',
       orderId: 'order-1',
-      productId: 'prod-1',
-      quantity: 1,
+      items: [{ productId: 'prod-1', quantity: 1 }],
       status: 'cancelled',
       reason: 'Declined',
       timestamp: '2026-01-01T00:00:01.000Z',

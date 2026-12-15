@@ -32,8 +32,7 @@ describe('startOrderStatusSubscriber', () => {
         JSON.stringify({
           eventId: 'evt-1',
           orderId: 'order-1',
-          productId: 'prod-1',
-          quantity: 2,
+          items: [{ productId: 'prod-1', quantity: 2 }],
           completedAt: '2026-01-01T00:00:00.000Z',
         }),
       ),
@@ -42,9 +41,38 @@ describe('startOrderStatusSubscriber', () => {
 
     consumeHandler?.(completedMsg);
     expect(listener).toHaveBeenCalledWith(
-      expect.objectContaining({ orderId: 'order-1', status: 'completed' }),
+      expect.objectContaining({
+        orderId: 'order-1',
+        items: [{ productId: 'prod-1', quantity: 2 }],
+        status: 'completed',
+      }),
     );
     expect(mockChannel.ack).toHaveBeenCalledWith(completedMsg);
+
+    // Cancelled event
+    const cancelledMsg = {
+      content: Buffer.from(
+        JSON.stringify({
+          eventId: 'evt-2',
+          orderId: 'order-1',
+          items: [{ productId: 'prod-1', quantity: 2 }],
+          reason: 'Declined',
+          cancelledAt: '2026-01-01T00:00:05.000Z',
+        }),
+      ),
+      fields: { routingKey: 'order.status.cancelled' },
+    } as unknown as ConsumeMessage;
+
+    consumeHandler?.(cancelledMsg);
+    expect(listener).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'order-1',
+        items: [{ productId: 'prod-1', quantity: 2 }],
+        status: 'cancelled',
+        reason: 'Declined',
+      }),
+    );
+    expect(mockChannel.ack).toHaveBeenCalledWith(cancelledMsg);
 
     // Invalid JSON -> nack
     const badMsg = {

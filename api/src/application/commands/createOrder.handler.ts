@@ -7,7 +7,7 @@
 import { randomUUID } from 'crypto';
 import { CreateOrderCommand } from './createOrder.command';
 import { IProductRepository } from '../../ports/productRepository.port';
-import { IOrderRepository, OrderData } from '../../ports/orderRepository.port';
+import { IOrderRepository, OrderData, OrderItem } from '../../ports/orderRepository.port';
 import { IEventPublisher } from '../../ports/eventPublisher.port';
 import { NotFoundError, InsufficientStockError } from '../../domain/errors';
 import { OrderCreatedEvent } from '../../types/events';
@@ -18,52 +18,70 @@ export interface CreateOrderResult {
   eventId: string;
 }
 
+function mergeOrderItems(items: OrderItem[]): OrderItem[] {
+  const merged = new Map<string, number>();
+  for (const item of items) {
+    merged.set(item.productId, (merged.get(item.productId) ?? 0) + item.quantity);
+  }
+  return Array.from(merged.entries()).map(([productId, quantity]) => ({
+    productId,
+    quantity,
+  }));
+}
+
 export class CreateOrderHandler implements CommandHandler<CreateOrderCommand, CreateOrderResult> {
   constructor(
     private readonly productRepo: IProductRepository,
     private readonly orderRepo: IOrderRepository,
     private readonly publisher: IEventPublisher,
-  ) {}
+  ) { }
 
   /**
-   * Early Reservation Pattern:
-   * 1. Atomically reserve stock via the product repository port.
-   * 2. If reservation fails, determine reason (missing product vs insufficient stock).
-   * 3. Create the Order document in 'pending' status.
-   * 4. Publish 'order.created' event via the event publisher port.
-   * 5. Return the order and eventId — Worker will finalise or compensate async.
+   * Early Reservation Pattern (Multi-Item):
+   * 1. Merge duplicate productId entries so stock reservation is accurate.
+   * 2. Atomically reserve stock for each item via the product repository port.
+   * 3. If any item fails, roll back previously reserved items and throw reason.
+   * 4. Create the Order document in 'pending' status.
+   * 5. Publish 'order.created' event via the event publisher port.
+   * 6. Return the order and eventId — Worker will finalise or compensate async.
    */
   async execute(command: CreateOrderCommand): Promise<CreateOrderResult> {
-    // ── Step 1: Atomic stock reservation ──────────────────────────────────
-    const reserved = await this.productRepo.reserveStock(
-      command.productId,
-      command.quantity,
-    );
+    // ── Step 1: Merge duplicate productId entries ─────────────────────────
+    const mergedItems = mergeOrderItems(command.items);
+    const reservedSoFar: OrderItem[] = [];
 
-    // ── Step 2: Reject immediately if reservation failed ──────────────────
-    if (!reserved) {
-      const product = await this.productRepo.findById(command.productId);
-      if (!product) {
-        throw new NotFoundError('Product', command.productId);
+    // ── Step 2 & 3: Atomic stock reservation with rollback on failure ─────
+    for (const item of mergedItems) {
+      const reserved = await this.productRepo.reserveStock(item.productId, item.quantity);
+
+      if (!reserved) {
+        for (const r of reservedSoFar) {
+          await this.productRepo.releaseReservation(r.productId, r.quantity);
+        }
+
+        const product = await this.productRepo.findById(item.productId);
+        if (!product) {
+          throw new NotFoundError('Product', item.productId);
+        }
+        throw new InsufficientStockError(item.quantity, product.availableStock);
       }
-      throw new InsufficientStockError(command.quantity, product.availableStock);
+
+      reservedSoFar.push(item);
     }
 
-    // ── Step 3: Create Order in 'pending' status ──────────────────────────
+    // ── Step 4: Create Order in 'pending' status ──────────────────────────
     const eventId = randomUUID();
     const order = await this.orderRepo.createPending({
-      productId: command.productId,
-      quantity: command.quantity,
+      items: mergedItems,
       customerEmail: command.customerEmail,
       eventId,
     });
 
-    // ── Step 4: Publish event ─────────────────────────────────────────────
+    // ── Step 5: Publish event ─────────────────────────────────────────────
     const event: OrderCreatedEvent = {
       eventId,
       orderId: order.id,
-      productId: command.productId,
-      quantity: command.quantity,
+      items: mergedItems,
       customerEmail: command.customerEmail,
       reservedAt: new Date().toISOString(),
     };

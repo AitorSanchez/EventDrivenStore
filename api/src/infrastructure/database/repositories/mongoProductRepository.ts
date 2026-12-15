@@ -54,6 +54,19 @@ export class MongoProductRepository implements IProductRepository {
     return doc !== null;
   }
 
+  async releaseReservation(productId: string, quantity: number): Promise<void> {
+    await Product.findOneAndUpdate(
+      { _id: productId },
+      {
+        $inc: {
+          availableStock: quantity,
+          reservedStock: -quantity,
+        },
+      },
+      { new: true },
+    );
+  }
+
   async create(data: CreateProductData): Promise<ProductData> {
     const doc = await new Product({
       name: data.name,

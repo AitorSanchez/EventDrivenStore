@@ -13,11 +13,10 @@ describe('MongoOrderRepository', () => {
     jest.clearAllMocks();
   });
 
-  it('creates a pending order document and returns domain data', async () => {
+  it('creates a pending multi-item order document and returns domain data', async () => {
     const mockSavedDoc = {
       _id: mockOrderId,
-      productId: mockProductId,
-      quantity: 3,
+      items: [{ productId: mockProductId, quantity: 3 }],
       customerEmail: 'test@example.com',
       status: 'pending',
       eventId: 'evt-1',
@@ -30,22 +29,25 @@ describe('MongoOrderRepository', () => {
     }));
 
     const result = await repo.createPending({
-      productId: mockProductId,
-      quantity: 3,
+      items: [{ productId: mockProductId, quantity: 3 }],
       customerEmail: 'test@example.com',
       eventId: 'evt-1',
     });
 
     expect(result.id).toBe(mockOrderId);
-    expect(result.quantity).toBe(3);
+    expect(result.items).toEqual([{ productId: mockProductId, quantity: 3 }]);
     expect(result.status).toBe('pending');
   });
 
   it('finds populated order document by id', async () => {
     const mockPopulatedDoc = {
       _id: mockOrderId,
-      productId: { name: 'Item', price: 50 },
-      quantity: 2,
+      items: [
+        {
+          productId: { _id: mockProductId, name: 'Item', price: 50 },
+          quantity: 2,
+        },
+      ],
       customerEmail: 'test@example.com',
       status: 'pending',
       eventId: 'evt-2',
@@ -53,14 +55,22 @@ describe('MongoOrderRepository', () => {
       updatedAt: new Date(),
     };
 
+    const mockPopulate = jest.fn().mockResolvedValue(mockPopulatedDoc);
     (Order.findById as jest.Mock).mockReturnValue({
-      populate: jest.fn().mockResolvedValue(mockPopulatedDoc),
+      populate: mockPopulate,
     });
 
     const result = await repo.findByIdPopulated(mockOrderId);
 
+    expect(mockPopulate).toHaveBeenCalledWith('items.productId', 'name price');
     expect(result).not.toBeNull();
-    expect(result?.product).toEqual({ name: 'Item', price: 50 });
+    expect(result?.items).toEqual([
+      {
+        productId: mockProductId,
+        quantity: 2,
+        product: { name: 'Item', price: 50 },
+      },
+    ]);
   });
 
   it('returns null when populated order is not found', async () => {

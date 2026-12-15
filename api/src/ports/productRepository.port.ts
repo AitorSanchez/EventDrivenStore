@@ -42,6 +42,11 @@ export interface IProductRepository {
    */
   reserveStock(productId: string, quantity: number): Promise<boolean>;
 
+  /**
+   * Atomically release previously reserved stock: increment availableStock and decrement reservedStock.
+   */
+  releaseReservation(productId: string, quantity: number): Promise<void>;
+
   /** Persist a new product and return the saved data. */
   create(data: CreateProductData): Promise<ProductData>;
 
