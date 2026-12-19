@@ -1,13 +1,10 @@
 import React, { useEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import CartPage from '../CartPage';
+import { CartPage } from '../CartPage';
 import { CartProvider, useCart } from '../../context/CartContext';
-import { Product } from '../../../catalog/domain/types';
-import {
-  CreateOrderResponse,
-  OrderEventHandlers,
-  orderApi,
-} from '../../api/orderApi';
+import { Product } from '../../../catalog';
+import { OrderEventHandlers, orderApi } from '../../api/orderApi';
+import { PlacedOrder } from '../../domain/types';
 
 jest.mock('../../api/orderApi', () => ({
   orderApi: {
@@ -87,7 +84,9 @@ describe('CartPage', () => {
       { product: keyboard, quantity: 1 },
     ]);
 
-    expect(await screen.findByRole('heading', { name: 'Shopping Cart (3 items)' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Shopping Cart (3 items)' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Desk Lamp')).toBeInTheDocument();
     expect(screen.getByText('$25.50 each')).toBeInTheDocument();
     expect(screen.getByText('$51.00')).toBeInTheDocument();
@@ -135,8 +134,6 @@ describe('CartPage', () => {
     mockedCreateOrder.mockResolvedValueOnce({
       message: 'Order queued for processing.',
       orderId: 'ord-101',
-      status: 'pending',
-      eventId: 'evt-101',
     });
     mockedSubscribe.mockImplementationOnce(
       (_orderId: string, handlers: OrderEventHandlers): (() => void) => {
@@ -158,13 +155,13 @@ describe('CartPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
 
     await waitFor((): void => {
-      expect(mockedCreateOrder).toHaveBeenCalledWith({
-        items: [
-          { productId: 'prod-1', quantity: 2 },
-          { productId: 'prod-2', quantity: 1 },
+      expect(mockedCreateOrder).toHaveBeenCalledWith(
+        [
+          { product: deskLamp, quantity: 2 },
+          { product: keyboard, quantity: 1 },
         ],
-        customerEmail: 'buyer@example.com',
-      });
+        'buyer@example.com',
+      );
     });
 
     // Cart is now empty, AND the order-placed banner remains visible
@@ -177,14 +174,8 @@ describe('CartPage', () => {
     // Simulate SSE order.status = 'completed'
     act((): void => {
       capturedHandlers?.onUpdate({
-        eventId: 'evt-102',
         orderId: 'ord-101',
-        items: [
-          { productId: 'prod-1', quantity: 2 },
-          { productId: 'prod-2', quantity: 1 },
-        ],
         status: 'completed',
-        timestamp: '2026-12-15T17:40:00Z',
       });
     });
 
@@ -197,8 +188,6 @@ describe('CartPage', () => {
     mockedCreateOrder.mockResolvedValue({
       message: 'Processing',
       orderId: 'ord-202',
-      status: 'pending',
-      eventId: 'evt-202',
     });
     mockedSubscribe.mockImplementation(
       (_orderId: string, handlers: OrderEventHandlers): (() => void) => {
@@ -222,12 +211,9 @@ describe('CartPage', () => {
     // Cancelled WITH reason
     act((): void => {
       capturedHandlers?.onUpdate({
-        eventId: 'evt-cancel-1',
         orderId: 'ord-202',
-        items: [{ productId: 'prod-1', quantity: 1 }],
         status: 'cancelled',
         reason: 'Payment declined',
-        timestamp: '2026-12-15T17:41:00Z',
       });
     });
 
@@ -238,11 +224,8 @@ describe('CartPage', () => {
     // Cancelled WITHOUT reason
     act((): void => {
       capturedHandlers?.onUpdate({
-        eventId: 'evt-cancel-2',
         orderId: 'ord-202',
-        items: [{ productId: 'prod-1', quantity: 1 }],
         status: 'cancelled',
-        timestamp: '2026-12-15T17:41:05Z',
       });
     });
 
@@ -258,14 +241,10 @@ describe('CartPage', () => {
       .mockResolvedValueOnce({
         message: 'Queued',
         orderId: 'ord-err',
-        status: 'pending',
-        eventId: 'evt-1',
       })
       .mockResolvedValueOnce({
         message: 'Queued',
         orderId: 'ord-active',
-        status: 'pending',
-        eventId: 'evt-2',
       });
 
     mockedSubscribe
@@ -318,8 +297,8 @@ describe('CartPage', () => {
   it('prevents duplicate submissions while in flight, keeps cart on API errors, and allows dismissing banner', async (): Promise<void> => {
     let rejectOrder!: (reason?: unknown) => void;
     mockedCreateOrder.mockImplementationOnce(
-      (): Promise<CreateOrderResponse> =>
-        new Promise<CreateOrderResponse>((_resolve, reject): void => {
+      (): Promise<PlacedOrder> =>
+        new Promise<PlacedOrder>((_resolve, reject): void => {
           rejectOrder = reject;
         }),
     );

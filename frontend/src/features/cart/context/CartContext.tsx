@@ -3,15 +3,8 @@
 // Application-wide shopping cart state and operations.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import { Product } from '../../catalog/domain/types';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Product } from '../../catalog';
 import { AddToCartResult, CartItem } from '../domain/types';
 import { loadCart, saveCart } from '../storage/cartStorage';
 
@@ -24,7 +17,40 @@ export interface CartContextValue {
   removeItem: (productId: string) => void;
   clearCart: () => void;
   getItemQuantity: (productId: string) => number;
+  /** Refreshes cart items against the latest catalog data (price, stock, availability). */
+  syncProducts: (products: Product[]) => void;
 }
+
+const sameProduct = (a: Product, b: Product): boolean =>
+  a.name === b.name &&
+  a.description === b.description &&
+  a.price === b.price &&
+  a.availableStock === b.availableStock;
+
+/**
+ * Rebuilds the cart from fresh catalog data: updates product snapshots, clamps
+ * quantities to the available stock, and drops items that no longer exist or
+ * are sold out. Returns the same array when nothing changed.
+ */
+const reconcileWithCatalog = (items: CartItem[], products: Product[]): CartItem[] => {
+  const productsById = new Map(products.map((product) => [product.id, product]));
+
+  const next: CartItem[] = [];
+  for (const item of items) {
+    const fresh = productsById.get(item.product.id);
+    if (!fresh || fresh.availableStock <= 0) continue;
+    next.push({ product: fresh, quantity: Math.min(item.quantity, fresh.availableStock) });
+  }
+
+  const unchanged =
+    next.length === items.length &&
+    next.every(
+      (item, index) =>
+        item.quantity === items[index].quantity && sameProduct(item.product, items[index].product),
+    );
+
+  return unchanged ? items : next;
+};
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 
@@ -69,9 +95,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const found = prev.find((item) => item.product.id === product.id);
         if (found) {
           return prev.map((item) =>
-            item.product.id === product.id
-              ? { product, quantity: item.quantity + quantity }
-              : item,
+            item.product.id === product.id ? { product, quantity: item.quantity + quantity } : item,
           );
         }
         return [...prev, { product, quantity }];
@@ -106,10 +130,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setItems([]);
   }, []);
 
-  const totalItems = useMemo(
-    () => items.reduce((sum, item) => sum + item.quantity, 0),
-    [items],
-  );
+  const syncProducts = useCallback((products: Product[]): void => {
+    setItems((prev) => reconcileWithCatalog(prev, products));
+  }, []);
+
+  const totalItems = useMemo(() => items.reduce((sum, item) => sum + item.quantity, 0), [items]);
 
   const totalPrice = useMemo(
     () => items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
@@ -126,8 +151,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removeItem,
       clearCart,
       getItemQuantity,
+      syncProducts,
     }),
-    [items, totalItems, totalPrice, addItem, updateQuantity, removeItem, clearCart, getItemQuantity],
+    [
+      items,
+      totalItems,
+      totalPrice,
+      addItem,
+      updateQuantity,
+      removeItem,
+      clearCart,
+      getItemQuantity,
+      syncProducts,
+    ],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
@@ -140,4 +176,3 @@ export const useCart = (): CartContextValue => {
   }
   return ctx;
 };
-

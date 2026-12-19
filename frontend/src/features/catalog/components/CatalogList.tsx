@@ -2,49 +2,54 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Page-level catalog view. Orchestrates:
 //   - Product loading (via useProducts hook)
-//   - Adding items to the shopping cart (via useCart context)
-//   - Owns the NotificationBanner for cart feedback — ProductCard is presentation-only
+//   - Add-to-cart feedback through a page-level NotificationBanner
+// The catalog knows nothing about the cart feature: the cart behaviour is
+// injected by the composition root (App) through props.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import React, { useCallback, useState } from 'react';
-import { useProducts } from '../hooks/useProducts';
-import { useCart } from '../../cart';
-import { ProductCard } from './ProductCard';
-import {
-  NotificationBanner,
-  NotificationType,
-} from '../../../shared/components/NotificationBanner';
+import React, { useCallback, useEffect } from 'react';
+import { NotificationBanner } from '../../../shared/components/NotificationBanner';
+import { useNotification } from '../../../shared/hooks/useNotification';
 import { Product } from '../domain/types';
+import { useProducts } from '../hooks/useProducts';
+import { ProductCard } from './ProductCard';
 
-const CatalogList: React.FC = () => {
+export interface AddToCartOutcome {
+  added: boolean;
+  message: string;
+}
+
+interface Props {
+  /** Tries to add a product to the cart and reports the outcome. */
+  onAddToCart: (product: Product, quantity: number) => AddToCartOutcome;
+  /** Quantity of a product already in the cart (to show remaining stock). */
+  getInCartQuantity: (productId: string) => number;
+  /** Called every time fresh catalog data has been loaded. */
+  onProductsLoaded?: (products: Product[]) => void;
+}
+
+export const CatalogList: React.FC<Props> = ({
+  onAddToCart,
+  getInCartQuantity,
+  onProductsLoaded,
+}) => {
   const { products, loading, error } = useProducts();
-  const { addItem, getItemQuantity } = useCart();
+  const { notification, showNotification, closeNotification } = useNotification();
 
-  // ── Notification state ────────────────────────────────────────────────────
-  const [notification, setNotification] = useState<{
-    message: string;
-    type: NotificationType;
-    visible: boolean;
-  }>({ message: '', type: 'success', visible: false });
+  useEffect(() => {
+    if (!loading && !error) {
+      onProductsLoaded?.(products);
+    }
+  }, [products, loading, error, onProductsLoaded]);
 
-  const showNotification = useCallback((message: string, type: NotificationType): void => {
-    setNotification({ message, type, visible: true });
-  }, []);
-
-  const closeNotification = useCallback((): void => {
-    setNotification((prev) => ({ ...prev, visible: false }));
-  }, []);
-
-  // ── Add-to-cart handler ───────────────────────────────────────────────────
   const handleAddToCart = useCallback(
     (product: Product, quantity: number): void => {
-      const result = addItem(product, quantity);
+      const result = onAddToCart(product, quantity);
       showNotification(result.message, result.added ? 'success' : 'error');
     },
-    [addItem, showNotification],
+    [onAddToCart, showNotification],
   );
 
-  // ── Render ────────────────────────────────────────────────────────────────
   if (loading) {
     return <p className="catalog-status">Loading products…</p>;
   }
@@ -59,7 +64,6 @@ const CatalogList: React.FC = () => {
 
   return (
     <>
-      {/* Page-level notification */}
       {notification.visible && (
         <NotificationBanner
           message={notification.message}
@@ -68,13 +72,12 @@ const CatalogList: React.FC = () => {
         />
       )}
 
-      {/* Product grid */}
       <div className="catalog-grid">
         {products.map((product) => (
           <ProductCard
             key={product.id}
             product={product}
-            inCartQuantity={getItemQuantity(product.id)}
+            inCartQuantity={getInCartQuantity(product.id)}
             onAddToCart={handleAddToCart}
           />
         ))}
@@ -82,5 +85,3 @@ const CatalogList: React.FC = () => {
     </>
   );
 };
-
-export default CatalogList;

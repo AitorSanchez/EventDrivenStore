@@ -1,10 +1,12 @@
 import { getEnv } from '../env';
+import { viteEnv } from '../viteEnv';
 
 describe('env', () => {
   const originalProcessEnv = process.env;
 
   beforeEach(() => {
     process.env = { ...originalProcessEnv };
+    Object.keys(viteEnv).forEach((key) => delete viteEnv[key]);
   });
 
   afterAll(() => {
@@ -26,12 +28,21 @@ describe('env', () => {
     expect(getEnv('TEST_KEY')).toBe('');
   });
 
-  it('should evaluate import.meta safely if process.env is undefined', () => {
+  it('should read from Vite env when process.env does not define the key', () => {
+    delete process.env.TEST_KEY;
+    viteEnv.TEST_KEY = 'from_vite';
+
+    expect(getEnv('TEST_KEY', 'default_val')).toBe('from_vite');
+  });
+
+  it('should fall back to Vite env when process is undefined (browser)', () => {
     const originalEnv = process.env;
-    // @ts-expect-error simulating non-node environment without process.env
+    // @ts-expect-error simulating non-node environment without process
     delete global.process;
+    viteEnv.VITE_BROWSER_KEY = 'browser_value';
 
     try {
+      expect(getEnv('VITE_BROWSER_KEY', 'fallback')).toBe('browser_value');
       expect(getEnv('VITE_NON_EXISTENT', 'fallback')).toBe('fallback');
     } finally {
       // @ts-expect-error restoring global.process

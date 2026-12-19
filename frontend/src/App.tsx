@@ -4,9 +4,13 @@ import { CartProvider, CartPage, useCart } from './features/cart';
 
 type ActivePage = 'catalog' | 'cart';
 
+/**
+ * Composition root: the only place where the catalog and cart features are
+ * connected to each other.
+ */
 const AppShell: React.FC = () => {
   const [activePage, setActivePage] = useState<ActivePage>('catalog');
-  const { totalItems } = useCart();
+  const { totalItems, addItem, getItemQuantity, syncProducts } = useCart();
 
   return (
     <div className="app-container">
@@ -30,18 +34,24 @@ const AppShell: React.FC = () => {
         </nav>
       </header>
       <main>
-        {activePage === 'catalog' ? <CatalogList /> : <CartPage />}
+        {activePage === 'catalog' ? (
+          <CatalogList
+            onAddToCart={addItem}
+            getInCartQuantity={getItemQuantity}
+            onProductsLoaded={syncProducts}
+          />
+        ) : (
+          <CartPage />
+        )}
       </main>
     </div>
   );
 };
 
-const App: React.FC = () => {
+export const App: React.FC = () => {
   return (
     <CartProvider>
       <AppShell />
     </CartProvider>
   );
 };
-
-export default App;

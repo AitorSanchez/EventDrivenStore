@@ -1,9 +1,9 @@
 // src/features/cart/domain/types.ts
 // ─────────────────────────────────────────────────────────────────────────────
-// Domain types for the shopping cart feature.
+// Domain types for the shopping cart and checkout features.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Product } from '../../catalog/domain/types';
+import { Product } from '../../catalog';
 
 export interface CartItem {
   product: Product;
@@ -15,3 +15,18 @@ export interface AddToCartResult {
   message: string;
 }
 
+/** Final status of an order once the backend has processed the payment. */
+export type OrderStatus = 'completed' | 'cancelled';
+
+/** An order accepted by the backend (payment still being processed). */
+export interface PlacedOrder {
+  orderId: string;
+  message: string;
+}
+
+/** Final result of an order, delivered asynchronously. */
+export interface OrderOutcome {
+  orderId: string;
+  status: OrderStatus;
+  reason?: string;
+}

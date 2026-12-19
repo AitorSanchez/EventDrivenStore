@@ -7,6 +7,7 @@ const config: Config = {
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
   moduleNameMapper: {
     '\\.(css|less|scss|sass)$': '<rootDir>/tests/__mocks__/styleMock.js',
+    '/viteEnv$': '<rootDir>/tests/__mocks__/viteEnv.ts',
   },
   transform: {
     '^.+\\.tsx?$': [
@@ -25,6 +26,7 @@ const config: Config = {
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
     '!src/main.tsx',
+    '!src/shared/config/viteEnv.ts',
     '!src/**/index.ts',
     '!src/**/types.ts',
     '!src/**/*.d.ts',

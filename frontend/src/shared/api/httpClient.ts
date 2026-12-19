@@ -5,9 +5,7 @@
 // calling fetch() directly, so that base URL, headers, and error handling are
 // centralised in a single place.
 // ─────────────────────────────────────────────────────────────────────────────
-import { getEnv } from '../config/env';
-
-const API_BASE = getEnv('VITE_API_URL', 'http://localhost:3000');
+import { API_BASE_URL } from '../config/apiBaseUrl';
 
 /**
  * Thin wrapper around the native `fetch` API.
@@ -15,7 +13,7 @@ const API_BASE = getEnv('VITE_API_URL', 'http://localhost:3000');
  */
 export const httpClient = {
   async get<T>(path: string): Promise<T> {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -28,7 +26,7 @@ export const httpClient = {
   },
 
   async post<T>(path: string, body: unknown): Promise<T> {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

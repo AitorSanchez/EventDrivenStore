@@ -4,7 +4,7 @@
 // Used at trust boundaries (e.g. data read from localStorage).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { isProduct } from '../../catalog/domain/validations';
+import { isProduct } from '../../catalog';
 import { CartItem } from './types';
 
 export function isCartItem(value: unknown): value is CartItem {
@@ -13,9 +13,6 @@ export function isCartItem(value: unknown): value is CartItem {
   const { product, quantity } = value as Partial<CartItem>;
 
   return (
-    isProduct(product) &&
-    typeof quantity === 'number' &&
-    Number.isInteger(quantity) &&
-    quantity > 0
+    isProduct(product) && typeof quantity === 'number' && Number.isInteger(quantity) && quantity > 0
   );
 }

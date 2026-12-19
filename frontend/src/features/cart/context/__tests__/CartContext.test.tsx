@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { CartProvider, useCart } from '../CartContext';
-import { Product } from '../../../catalog/domain/types';
+import { Product } from '../../../catalog';
 import { CART_STORAGE_KEY } from '../../storage/cartStorage';
 
 describe('CartContext', () => {
@@ -127,10 +127,7 @@ describe('CartContext', () => {
   });
 
   it('restores the cart from localStorage on mount', () => {
-    window.localStorage.setItem(
-      CART_STORAGE_KEY,
-      JSON.stringify([{ product: lamp, quantity: 3 }]),
-    );
+    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([{ product: lamp, quantity: 3 }]));
 
     const { result } = renderHook(() => useCart(), { wrapper });
 
@@ -138,5 +135,52 @@ describe('CartContext', () => {
     expect(result.current.totalItems).toBe(3);
     expect(result.current.totalPrice).toBe(75);
   });
-});
 
+  describe('syncProducts', () => {
+    const seedCart = (items: { product: Product; quantity: number }[]): void => {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    };
+
+    it('refreshes product snapshots (price, stock) and clamps quantity to the new stock', () => {
+      seedCart([{ product: lamp, quantity: 4 }]);
+      const { result } = renderHook(() => useCart(), { wrapper });
+
+      act(() => {
+        result.current.syncProducts([{ ...lamp, price: 30, availableStock: 2 }]);
+      });
+
+      expect(result.current.items).toEqual([
+        { product: { ...lamp, price: 30, availableStock: 2 }, quantity: 2 },
+      ]);
+      expect(result.current.totalPrice).toBe(60);
+    });
+
+    it('drops items that are sold out or no longer in the catalog', () => {
+      const mug: Product = { ...lamp, id: 'p3', name: 'Mug' };
+      seedCart([
+        { product: lamp, quantity: 1 },
+        { product: mug, quantity: 1 },
+        { product: soldOut, quantity: 1 },
+      ]);
+      const { result } = renderHook(() => useCart(), { wrapper });
+
+      act(() => {
+        result.current.syncProducts([lamp, soldOut]);
+      });
+
+      expect(result.current.items).toEqual([{ product: lamp, quantity: 1 }]);
+    });
+
+    it('keeps the same items array when the catalog data has not changed', () => {
+      seedCart([{ product: lamp, quantity: 2 }]);
+      const { result } = renderHook(() => useCart(), { wrapper });
+      const before = result.current.items;
+
+      act(() => {
+        result.current.syncProducts([{ ...lamp }]);
+      });
+
+      expect(result.current.items).toBe(before);
+    });
+  });
+});

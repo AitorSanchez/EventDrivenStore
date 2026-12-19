@@ -1,23 +1,14 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import CatalogList from '../CatalogList';
+import { CatalogList } from '../CatalogList';
 import { useProducts } from '../../hooks/useProducts';
-import { CartProvider, useCart } from '../../../cart';
 import { Product } from '../../domain/types';
 
 jest.mock('../../hooks/useProducts');
-jest.mock('../../../cart', () => {
-  const actual = jest.requireActual<typeof import('../../../cart')>('../../../cart');
-  return {
-    ...actual,
-    useCart: jest.fn(() => actual.useCart()),
-  };
-});
 
 describe('CatalogList', () => {
   const mockUseProducts = useProducts as jest.MockedFunction<typeof useProducts>;
-  const mockUseCart = useCart as jest.MockedFunction<typeof useCart>;
-  const mockDecrementStock = jest.fn();
   const mockRefetch = jest.fn().mockResolvedValue(undefined);
+  const mockDecrementStock = jest.fn();
 
   const sampleProducts: Product[] = [
     {
@@ -36,175 +27,129 @@ describe('CatalogList', () => {
     },
   ];
 
-  const renderWithCart = (): ReturnType<typeof render> =>
+  const onAddToCart = jest.fn();
+  const getInCartQuantity = jest.fn();
+  const onProductsLoaded = jest.fn();
+
+  const givenProducts = (overrides: Partial<ReturnType<typeof useProducts>> = {}): void => {
+    mockUseProducts.mockReturnValue({
+      products: sampleProducts,
+      loading: false,
+      error: null,
+      refetch: mockRefetch,
+      decrementStock: mockDecrementStock,
+      ...overrides,
+    });
+  };
+
+  const renderList = (): ReturnType<typeof render> =>
     render(
-      <CartProvider>
-        <CatalogList />
-      </CartProvider>,
+      <CatalogList
+        onAddToCart={onAddToCart}
+        getInCartQuantity={getInCartQuantity}
+        onProductsLoaded={onProductsLoaded}
+      />,
     );
+
+  beforeEach(() => {
+    onAddToCart.mockReturnValue({ added: true, message: 'Added to cart.' });
+    getInCartQuantity.mockReturnValue(0);
+  });
 
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  it('should render loading status when loading is true', () => {
-    mockUseProducts.mockReturnValue({
-      products: [],
-      loading: true,
-      error: null,
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('renders loading status and does not report products while loading', () => {
+    givenProducts({ products: [], loading: true });
 
-    renderWithCart();
+    renderList();
 
     expect(screen.getByText('Loading products…')).toBeInTheDocument();
+    expect(onProductsLoaded).not.toHaveBeenCalled();
   });
 
-  it('should render error message when error occurs', () => {
-    mockUseProducts.mockReturnValue({
-      products: [],
-      loading: false,
-      error: 'Failed to fetch catalog',
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('renders the error message and does not report products on error', () => {
+    givenProducts({ products: [], error: 'Failed to fetch catalog' });
 
-    renderWithCart();
+    renderList();
 
     expect(screen.getByText('Failed to fetch catalog')).toBeInTheDocument();
+    expect(onProductsLoaded).not.toHaveBeenCalled();
   });
 
-  it('should render empty message when no products are available', () => {
-    mockUseProducts.mockReturnValue({
-      products: [],
-      loading: false,
-      error: null,
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('renders empty message when no products are available', () => {
+    givenProducts({ products: [] });
 
-    renderWithCart();
+    renderList();
 
     expect(screen.getByText('No products available.')).toBeInTheDocument();
   });
 
-  it('should render the list of product cards when products are loaded', () => {
-    mockUseProducts.mockReturnValue({
-      products: sampleProducts,
-      loading: false,
-      error: null,
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('renders product cards and reports loaded products to the parent', () => {
+    givenProducts();
 
-    renderWithCart();
+    renderList();
 
     expect(screen.getByText('Desk Lamp')).toBeInTheDocument();
     expect(screen.getByText('8 in stock')).toBeInTheDocument();
     expect(screen.getByText('Coffee Mug')).toBeInTheDocument();
     expect(screen.getByText('Sold out')).toBeInTheDocument();
+    expect(onProductsLoaded).toHaveBeenCalledWith(sampleProducts);
   });
 
-  it('should add product to cart, update in-cart stock display, and show success notification banner', () => {
-    mockUseProducts.mockReturnValue({
-      products: sampleProducts,
-      loading: false,
-      error: null,
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('works without the optional onProductsLoaded callback', () => {
+    givenProducts();
 
-    renderWithCart();
+    render(<CatalogList onAddToCart={onAddToCart} getInCartQuantity={getInCartQuantity} />);
 
-    const qtyInputs = screen.getAllByLabelText(/Qty:/i) as HTMLInputElement[];
-    fireEvent.change(qtyInputs[0], { target: { value: '3' } });
+    expect(screen.getByText('Desk Lamp')).toBeInTheDocument();
+  });
 
-    const addButtons = screen.getAllByRole('button', { name: 'Add to Cart' });
-    fireEvent.click(addButtons[0]);
+  it('shows the in-cart quantity provided by the parent', () => {
+    givenProducts();
+    getInCartQuantity.mockImplementation((id: string) => (id === 'p1' ? 3 : 0));
 
-    expect(screen.getByText('Added 3 × Desk Lamp to cart.')).toBeInTheDocument();
+    renderList();
+
     expect(screen.getByText('5 available (3 in cart)')).toBeInTheDocument();
   });
 
-  it('should show error notification banner when quantity is invalid (<= 0)', () => {
-    mockUseProducts.mockReturnValue({
-      products: sampleProducts,
-      loading: false,
-      error: null,
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('delegates add-to-cart to the parent and shows a success notification', () => {
+    givenProducts();
+    onAddToCart.mockReturnValue({ added: true, message: 'Added 3 × Desk Lamp to cart.' });
 
-    renderWithCart();
+    renderList();
 
-    const qtyInputs = screen.getAllByLabelText(/Qty:/i);
-    fireEvent.change(qtyInputs[0], { target: { value: '0' } });
+    fireEvent.change(screen.getAllByLabelText(/Qty:/i)[0], { target: { value: '3' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Add to Cart' })[0]);
 
-    const messageEl = screen.getByText('Quantity must be at least 1.');
-    expect(messageEl).toBeInTheDocument();
-    expect(messageEl.closest('.notification-banner')).toHaveClass('notification-error');
+    expect(onAddToCart).toHaveBeenCalledWith(sampleProducts[0], 3);
+    const message = screen.getByText('Added 3 × Desk Lamp to cart.');
+    expect(message.closest('.notification-banner')).toHaveClass('notification-success');
   });
 
-  it('should show error notification banner when adding exceeds available stock', () => {
-    mockUseProducts.mockReturnValue({
-      products: sampleProducts,
-      loading: false,
-      error: null,
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('shows an error notification when the parent rejects the add', () => {
+    givenProducts();
+    onAddToCart.mockReturnValue({ added: false, message: 'Quantity must be at least 1.' });
 
-    const mockAddItem = jest.fn().mockReturnValue({
-      added: false,
-      message: 'Cannot add 5 more. Only 8 in stock (5 already in cart).',
-    });
+    renderList();
 
-    mockUseCart.mockReturnValue({
-      items: [],
-      totalItems: 5,
-      totalPrice: 175,
-      addItem: mockAddItem,
-      updateQuantity: jest.fn(),
-      removeItem: jest.fn(),
-      clearCart: jest.fn(),
-      getItemQuantity: jest.fn().mockReturnValue(0),
-    });
-
-    render(<CatalogList />);
-
-    const qtyInputs = screen.getAllByLabelText(/Qty:/i);
-    fireEvent.change(qtyInputs[0], { target: { value: '5' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Add to Cart' })[0]);
 
-    expect(mockAddItem).toHaveBeenCalledWith(sampleProducts[0], 5);
-    const errorMsg = screen.getByText(
-      'Cannot add 5 more. Only 8 in stock (5 already in cart).',
-    );
-    expect(errorMsg).toBeInTheDocument();
-    expect(errorMsg.closest('.notification-banner')).toHaveClass('notification-error');
+    const message = screen.getByText('Quantity must be at least 1.');
+    expect(message.closest('.notification-banner')).toHaveClass('notification-error');
   });
 
-  it('should close the notification banner when Close is clicked', () => {
-    mockUseProducts.mockReturnValue({
-      products: sampleProducts,
-      loading: false,
-      error: null,
-      refetch: mockRefetch,
-      decrementStock: mockDecrementStock,
-    });
+  it('closes the notification banner when Close is clicked', () => {
+    givenProducts();
 
-    // Ensure mockUseCart delegates back to real CartContext implementation
-    const actualCart = jest.requireActual<typeof import('../../../cart')>('../../../cart');
-    mockUseCart.mockImplementation(() => actualCart.useCart());
-
-    renderWithCart();
+    renderList();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Add to Cart' })[0]);
-    expect(screen.getByText('Added 1 × Desk Lamp to cart.')).toBeInTheDocument();
+    expect(screen.getByText('Added to cart.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Close'));
-    expect(screen.queryByText('Added 1 × Desk Lamp to cart.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Added to cart.')).not.toBeInTheDocument();
   });
 });

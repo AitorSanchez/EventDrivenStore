@@ -1,11 +1,23 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import App from '../App';
+import { App } from '../App';
 
 jest.mock('../features/catalog', () => ({
-  CatalogList: () => <div data-testid="catalog-list-mock">Catalog List Component</div>,
+  CatalogList: (props: {
+    onAddToCart: unknown;
+    getInCartQuantity: unknown;
+    onProductsLoaded?: unknown;
+  }) => (
+    <div data-testid="catalog-list-mock">
+      Catalog List Component
+      <span data-testid="catalog-props">
+        {typeof props.onAddToCart}/{typeof props.getInCartQuantity}/{typeof props.onProductsLoaded}
+      </span>
+    </div>
+  ),
 }));
 
-jest.mock('../features/cart/components/CartPage', () => ({
+jest.mock('../features/cart', () => ({
+  ...jest.requireActual('../features/cart'),
   CartPage: () => <div data-testid="cart-page-mock">Cart Page Component</div>,
 }));
 
@@ -21,5 +33,11 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
     expect(screen.getByTestId('catalog-list-mock')).toBeInTheDocument();
+  });
+
+  it('should wire the cart behaviour into the catalog page', () => {
+    render(<App />);
+
+    expect(screen.getByTestId('catalog-props')).toHaveTextContent('function/function/function');
   });
 });
