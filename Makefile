@@ -1,4 +1,4 @@
-.PHONY: du dr den de dd seed-db test test-api test-worker test-ui test-postman help
+.PHONY: du dr den de dd seed-db test test-api test-worker test-ui test-postman lint-ui format-check-ui format-ui help
 
 # Default target
 help:
@@ -9,11 +9,14 @@ help:
 	@echo "  make de           - Enter the api container console (sh)"
 	@echo "  make dd           - Destroy all containers, networks, and volumes (docker-compose down -v)"
 	@echo "  make seed-db      - Seed sample products into MongoDB"
-	@echo "  make test         - Run tests for all services"
-	@echo "  make test-api     - Run tests for the API service only"
-	@echo "  make test-worker  - Run tests for the Worker service only"
-	@echo "  make test-ui      - Run tests for the Frontend (UI) service only"
-	@echo "  make test-postman - Execute Postman collection tests using Newman in API container"
+	@echo "  make test            - Run validations first, then tests for all services (stops if validation fails)"
+	@echo "  make test-api        - Run tests for the API service only"
+	@echo "  make test-worker     - Run tests for the Worker service only"
+	@echo "  make test-ui         - Run frontend validations (ESLint + Prettier), then UI tests"
+	@echo "  make lint-ui         - Run ESLint (including feature-boundary checks) in the frontend container"
+	@echo "  make format-check-ui - Check Prettier formatting in the frontend container"
+	@echo "  make format-ui       - Auto-format frontend files with Prettier in the frontend container"
+	@echo "  make test-postman    - Execute Postman collection tests using Newman in API container"
 
 # Start the containers and seed the database
 du:
@@ -44,8 +47,23 @@ seed-db:
 	@echo "Seeding products into MongoDB..."
 	docker exec -i eventstore-mongo mongosh eventstore /docker-entrypoint-initdb.d/mongo-init.js
 
-# Run tests
-test: test-api test-worker test-ui
+# Run validations before any tests; Make aborts immediately if a validation fails
+test: lint-ui format-check-ui test-api test-worker test-ui
+
+# Run frontend ESLint (architecture boundaries & code quality)
+lint-ui:
+	@echo "Running Frontend ESLint..."
+	docker exec eventstore-frontend npm run lint
+
+# Check frontend Prettier formatting
+format-check-ui:
+	@echo "Checking Frontend Prettier formatting..."
+	docker exec eventstore-frontend npm run format:check
+
+# Auto-format frontend files with Prettier
+format-ui:
+	@echo "Formatting Frontend files with Prettier..."
+	docker exec eventstore-frontend npm run format
 
 # Run API tests
 test-api:
@@ -57,8 +75,8 @@ test-worker:
 	@echo "Running Worker tests..."
 	docker exec eventstore-worker npm test
 
-# Run Frontend tests
-test-ui:
+# Run Frontend validations, then tests (stops if validations fail)
+test-ui: lint-ui format-check-ui
 	@echo "Running Frontend tests..."
 	docker exec eventstore-frontend npm test || docker run --rm -v $(CURDIR)/frontend:/app -w /app node:20-alpine npm test
 

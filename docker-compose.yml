@@ -137,9 +137,5 @@ services:
     networks:
       - store-net
     volumes:
-      - ./frontend/src:/app/src
-      - ./frontend/tests:/app/tests
-      - ./frontend/index.html:/app/index.html:ro
-      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
-      - ./frontend/tsconfig.json:/app/tsconfig.json:ro
-      - ./frontend/jest.config.ts:/app/jest.config.ts:ro
+      - ./frontend:/app
+      - /app/node_modules
