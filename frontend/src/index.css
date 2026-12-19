@@ -483,6 +483,127 @@ body {
   opacity: 1;
 }
 
+/* ── Auth / Login & Admin Stock Pages ──────────────────────────────────────── */
+.login-page {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.login-form {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.login-form h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.login-subtitle {
+  margin: -0.5rem 0 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.form-label input,
+.admin-create-form input,
+.admin-item-controls input {
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-size: 0.925rem;
+}
+
+.form-submit-button {
+  width: 100%;
+  padding: 0.75rem;
+  margin-left: 0;
+}
+
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.admin-section {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.admin-section h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+.admin-create-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.admin-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.admin-item-info h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+}
+
+.admin-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.admin-item-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.admin-item-controls input {
+  width: 88px;
+}
+
 /* ── Animations ────────────────────────────────────────────────────────────── */
 @keyframes fadeIn {
   from {

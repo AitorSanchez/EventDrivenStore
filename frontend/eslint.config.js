@@ -85,6 +85,38 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/features/auth/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/catalog', '**/catalog/**', '**/cart', '**/cart/**', '**/admin', '**/admin/**'],
+              message: 'The auth feature must stay independent from other features.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/admin/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/catalog/*'],
+              message: 'Import from the catalog public barrel (e.g. "../../catalog") instead of internal paths.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/shared/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
