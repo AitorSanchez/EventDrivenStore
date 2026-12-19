@@ -18,13 +18,10 @@ describe('httpClient', () => {
 
       const result = await httpClient.get<typeof mockData>('/products');
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/products'),
-        {
-          method: 'GET',
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
+      expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/products'), {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
       expect(result).toEqual(mockData);
     });
 
@@ -50,14 +47,11 @@ describe('httpClient', () => {
 
       const result = await httpClient.post<typeof responseData>('/products', payload);
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/products'),
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        }
-      );
+      expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/products'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
       expect(result).toEqual(responseData);
     });
 

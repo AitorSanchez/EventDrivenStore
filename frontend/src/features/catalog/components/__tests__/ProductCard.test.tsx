@@ -38,13 +38,7 @@ describe('ProductCard', () => {
   });
 
   it('should display remaining stock and in-cart count when inCartQuantity > 0', () => {
-    render(
-      <ProductCard
-        product={inStockProduct}
-        inCartQuantity={4}
-        onAddToCart={onAddToCart}
-      />,
-    );
+    render(<ProductCard product={inStockProduct} inCartQuantity={4} onAddToCart={onAddToCart} />);
 
     expect(screen.getByText('11 available (4 in cart)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeEnabled();
@@ -61,13 +55,7 @@ describe('ProductCard', () => {
   });
 
   it('should disable input and Add to Cart button when all available stock is already in cart', () => {
-    render(
-      <ProductCard
-        product={inStockProduct}
-        inCartQuantity={15}
-        onAddToCart={onAddToCart}
-      />,
-    );
+    render(<ProductCard product={inStockProduct} inCartQuantity={15} onAddToCart={onAddToCart} />);
 
     expect(screen.getByText('0 available (15 in cart)')).toBeInTheDocument();
     expect(screen.getByLabelText(/Qty:/i)).toBeDisabled();
@@ -87,11 +75,7 @@ describe('ProductCard', () => {
 
   it('should clamp quantity to remainingStock when user enters a larger value or remainingStock drops', () => {
     const { rerender } = render(
-      <ProductCard
-        product={inStockProduct}
-        inCartQuantity={5}
-        onAddToCart={onAddToCart}
-      />,
+      <ProductCard product={inStockProduct} inCartQuantity={5} onAddToCart={onAddToCart} />,
     );
 
     const qtyInput = screen.getByLabelText(/Qty:/i) as HTMLInputElement;
@@ -101,11 +85,7 @@ describe('ProductCard', () => {
 
     // Increase inCartQuantity to 12 -> remainingStock becomes 3, clamping quantity from 10 to 3
     rerender(
-      <ProductCard
-        product={inStockProduct}
-        inCartQuantity={12}
-        onAddToCart={onAddToCart}
-      />,
+      <ProductCard product={inStockProduct} inCartQuantity={12} onAddToCart={onAddToCart} />,
     );
     expect(qtyInput.value).toBe('3');
   });

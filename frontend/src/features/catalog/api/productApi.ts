@@ -8,7 +8,6 @@ import { httpClient } from '../../../shared/api/httpClient';
 import { Product } from '../domain/types';
 
 interface ProductApiResponse {
-
   id?: string;
   name: string;
   description: string;

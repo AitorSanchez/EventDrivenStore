@@ -12,7 +12,14 @@ describe('NotificationBanner', () => {
 
   it('should render message and auto-close after duration', () => {
     const onClose = jest.fn();
-    render(<NotificationBanner message="Saved!" type="success" onClose={onClose} autoHideDuration={3000} />);
+    render(
+      <NotificationBanner
+        message="Saved!"
+        type="success"
+        onClose={onClose}
+        autoHideDuration={3000}
+      />,
+    );
 
     expect(screen.getByText('Saved!')).toBeInTheDocument();
 

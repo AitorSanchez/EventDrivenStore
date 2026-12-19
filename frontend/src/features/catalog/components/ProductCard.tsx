@@ -14,11 +14,7 @@ interface Props {
   onAddToCart: (product: Product, quantity: number) => void;
 }
 
-export const ProductCard: React.FC<Props> = ({
-  product,
-  inCartQuantity = 0,
-  onAddToCart,
-}) => {
+export const ProductCard: React.FC<Props> = ({ product, inCartQuantity = 0, onAddToCart }) => {
   const [quantity, setQuantity] = useState<number>(1);
   const remainingStock = Math.max(0, product.availableStock - inCartQuantity);
 
