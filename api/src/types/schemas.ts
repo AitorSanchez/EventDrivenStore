@@ -37,3 +37,12 @@ export const createOrderSchema = z.object({
 
 export type OrderItemDto = z.infer<typeof orderItemSchema>;
 export type CreateOrderDto = z.infer<typeof createOrderSchema>;
+
+// ── Auth DTOs ─────────────────────────────────────────────────────────────────
+
+export const loginSchema = z.object({
+  email: z.string().email('A valid email is required'),
+  password: z.string().min(1, 'Password is required'),
+});
+
+export type LoginDto = z.infer<typeof loginSchema>;

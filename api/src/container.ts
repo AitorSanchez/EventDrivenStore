@@ -6,8 +6,10 @@
 
 import { MongoProductRepository } from './infrastructure/database/repositories/mongoProductRepository';
 import { MongoOrderRepository } from './infrastructure/database/repositories/mongoOrderRepository';
+import { MongoUserRepository } from './infrastructure/database/repositories/mongoUserRepository';
 import { RabbitMqPublisher } from './infrastructure/messaging/events/rabbitMqPublisher';
 import { OrderEventsService } from './infrastructure/services/orderEvents.service';
+import { AuthService } from './infrastructure/services/auth.service';
 
 import { CommandBus } from './application/bus/commandBus';
 import { QueryBus } from './application/bus/queryBus';
@@ -29,6 +31,8 @@ import { ListProductsHandler } from './application/queries/listProducts.handler'
 // ── Infrastructure Adapters (singletons) ─────────────────────────────────────
 const productRepo = new MongoProductRepository();
 const orderRepo = new MongoOrderRepository();
+export const userRepo = new MongoUserRepository();
+export const authService = new AuthService();
 const eventPublisher = new RabbitMqPublisher();
 
 // ── Handlers ─────────────────────────────────────────────────────────────────

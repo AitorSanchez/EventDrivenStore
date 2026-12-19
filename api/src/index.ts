@@ -1,14 +1,17 @@
 import 'express-async-errors';
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import pino from 'pino';
 
 import { connectDB } from './config/db';
 import { connectRabbitMQ } from './config/rabbitmq';
+import { seedAdminUser } from './config/seedAdmin';
 import { startOrderStatusSubscriber } from './infrastructure/messaging/consumers/orderStatus.consumer';
-import { orderEventsService } from './container';
+import { orderEventsService, userRepo, authService } from './container';
 import { errorHandler } from './middleware/errorHandler';
+import authRoutes from './routes/auth.routes';
 import productRoutes from './routes/product.routes';
 import orderRoutes from './routes/order.routes';
 
@@ -28,7 +31,13 @@ const PORT = Number(process.env.PORT ?? 3000);
 // ── Create Express app ────────────────────────────────────────────────────────
 export const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL ?? 'http://localhost:5173',
+    credentials: true,
+  })
+);
+app.use(cookieParser());
 app.use(express.json());
 app.use(pinoHttp({ logger }));
 
@@ -37,6 +46,7 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'api', timestamp: new Date().toISOString() });
 });
 
+app.use('/auth', authRoutes);
 app.use('/products', productRoutes);
 app.use('/orders', orderRoutes);
 
@@ -46,6 +56,7 @@ app.use(errorHandler);
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
 async function bootstrap(): Promise<void> {
   await connectDB();
+  await seedAdminUser(userRepo, authService);
   const channel = await connectRabbitMQ();
   await startOrderStatusSubscriber(channel, orderEventsService);
 
