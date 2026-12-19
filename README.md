@@ -21,7 +21,8 @@ This project implements an **Early Reservation Pattern (Synchronous Reservation 
 - **Message Broker:** RabbitMQ (Topic exchanges, Dead-Letter Queues for error handling)
 - **Database:** MongoDB (using Mongoose for schemas and atomic operations)
 - **Validation:** Zod (Runtime boundary validation and TypeScript type inference)
-- **Frontend:** React + Vite (Coming in Phase 4)
+- **Authentication:** JWT stored in `HttpOnly` cookies + `bcryptjs` password hashing
+- **Frontend:** React + Vite + TypeScript (dark-mode UI, ESLint feature-boundary checks, Prettier)
 
 ### Architectural Patterns Used
 - **Event-Driven Architecture:** Services communicate via RabbitMQ events rather than direct HTTP calls.
@@ -33,39 +34,7 @@ This project implements an **Early Reservation Pattern (Synchronous Reservation 
 
 ## 🏛️ Hexagonal Architecture & CQRS (API Service)
 
-The API service (`api/src/`) is structured following **Hexagonal Architecture (Ports & Adapters)** combined with a lightweight **CQRS** pattern:
-
-```text
-api/src/
-├── domain/                  # Enterprise business rules & typed domain errors (framework-free)
-│   └── errors.ts
-│
-├── ports/                   # Inbound & outbound contracts (interfaces only)
-│   ├── productRepository.port.ts
-│   ├── orderRepository.port.ts
-│   └── eventPublisher.port.ts
-│
-├── application/             # Application business logic (CQRS)
-│   ├── bus/                 # CommandBus & QueryBus dispatchers
-│   │   ├── commandBus.ts
-│   │   └── queryBus.ts
-│   ├── commands/            # Write operations (Command DTOs + Handlers)
-│   │   ├── createOrder.{command,handler}.ts
-│   │   ├── createProduct.{command,handler}.ts
-│   │   └── updateProduct.{command,handler}.ts
-│   └── queries/             # Read operations (Query DTOs + Handlers)
-│       ├── getOrderById.{query,handler}.ts
-│       ├── getProductById.{query,handler}.ts
-│       └── listProducts.{query,handler}.ts
-│
-├── infrastructure/          # Adapters (implementing ports)
-│   ├── database/            # Mongoose implementations (MongoProductRepository, MongoOrderRepository)
-│   └── messaging/           # AMQP implementations (RabbitMqPublisher)
-│
-├── controllers/             # Thin HTTP endpoints delegating to CommandBus/QueryBus
-├── container.ts             # Composition Root (Dependency Injection & bus registration)
-└── app.ts / index.ts        # Express setup & server bootloader
-```
+The API service (`api/src/`) follows **Hexagonal Architecture (Ports & Adapters)** combined with **CQRS**. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full folder layout.
 
 ### Key Architectural Benefits:
 
@@ -92,46 +61,14 @@ Each business feature is a self-contained module that owns its domain types, API
 3. **Features are isolated modules** — external consumers import only via the feature's barrel export (`index.ts`).
 4. **Shared code is cross-cutting** — the global HTTP client, generic UI components, and utilities live in `shared/`.
 
-### Directory structure
+### Pages
 
-```text
-frontend/src/
-├── App.tsx                          # Shell that composes features
-├── main.tsx                         # Vite entry point
-│
-├── shared/                          # Global, cross-cutting code
-│   ├── api/
-│   │   └── httpClient.ts            # Generic fetch wrapper (base URL, headers, errors)
-│   ├── components/                  # Reusable UI (buttons, layouts, modals)
-│   └── utils/                       # Shared helpers & formatters
-│
-└── features/                        # Isolated business modules
-    └── catalog/
-        ├── index.ts                 # Barrel export — public API of the feature
-        ├── api/
-        │   └── productApi.ts        # Network adapter (uses shared httpClient)
-        ├── components/
-        │   ├── CatalogList.tsx      # List view — orchestrates hook + cards
-        │   └── ProductCard.tsx      # Presentational card (zero logic)
-        ├── domain/
-        │   └── types.ts             # Product interface (framework-agnostic)
-        └── hooks/
-            └── useProducts.ts       # Data-fetching hook (loading, error, data)
-```
+1. **Catalog** — Browse products, see live available stock (and how many units are already in the cart), and add items to the cart. Refreshes cart snapshots whenever fresh catalog data loads.
+2. **Cart & Checkout** — Multi-item shopping cart persisted in `localStorage`. Update quantities, remove items, clear the cart, enter a customer email, and place a single multi-item order. Stays subscribed to Server-Sent Events (SSE) to show the final `completed` or `cancelled` payment notification.
+3. **Login** — Admin sign-in form calling `POST /auth/login`. The backend sets an `HttpOnly` JWT session cookie that the browser attaches automatically on subsequent requests.
+4. **Admin Stock** — Visible only when signed in as an admin. Create new products (`POST /products`) and update product prices and stock levels (`PUT /products/:id`).
 
-### Dependency flow
-
-```text
-App.tsx
-  └─▶ features/catalog (barrel)
-         ├─▶ hooks/useProducts
-         │      └─▶ api/productApi
-         │             └─▶ shared/api/httpClient
-         └─▶ components/ProductCard
-                └─▶ domain/types
-```
-
-> Components never import from `shared/api/` or `features/*/api/` directly — hooks are the boundary.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full `frontend/src/` folder layout and ESLint-enforced dependency rules.
 
 ---
 
@@ -143,12 +80,13 @@ App.tsx
    ```bash
    cp .env.example .env
    ```
-   *You can leave the default values in `.env` as they are pre-configured for the Docker Compose network.*
+   Fill in `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` (the rest are pre-configured for Docker Compose).
 3. **Start the infrastructure:**
    ```bash
    make du
    ```
 4. **Access the services:**
+   - **Frontend:** http://localhost:5173
    - **API:** http://localhost:3000/health
    - **RabbitMQ UI:** http://localhost:15672 (Credentials: `guest` / `guest`)
 
@@ -166,10 +104,14 @@ We use a `Makefile` to simplify common Docker and testing commands.
 | `make den` | **Docker Enter (Frontend)**: Opens an interactive shell inside the Frontend container. |
 | `make dd` | **Docker Destroy**: Stops and removes all containers, networks, and persistent data volumes. |
 | `make seed-db` | **Seed DB**: Populates MongoDB with sample catalog products (`api/scripts/mongo-init.js`). |
-| `make test` | **Test**: Runs the test suites for all services (API, Worker, Frontend). |
-| `make test-api` | **Test API**: Runs unit tests for the API service. |
+| `make test` | **Test**: Runs frontend validations (`lint-ui`, `format-check-ui`) first, then tests for API, Worker, and Frontend. Aborts if validation fails. |
+| `make test-api` | **Test API**: Runs unit and integration tests for the API service. |
 | `make test-worker` | **Test Worker**: Runs unit tests for the Worker service. |
-| `make test-ui` | **Test UI**: Runs unit tests for the Frontend service. |
+| `make test-ui` | **Test UI**: Runs frontend validations (`lint-ui`, `format-check-ui`), then Frontend tests. |
+| `make lint-ui` | **Lint UI**: Runs ESLint (including feature-boundary rules) in the Frontend container. |
+| `make format-check-ui` | **Format Check UI**: Verifies Prettier formatting in the Frontend container. |
+| `make format-ui` | **Format UI**: Auto-formats Frontend files with Prettier. |
+| `make test-postman` | **Test Postman**: Executes Postman collection tests via Newman in the API container. |
 
 ---
 
